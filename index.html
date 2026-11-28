@@ -299,7 +299,7 @@
       0%
     </div>
 
-  </div>
+
 <div class="history-link">
 
   <a href="history.html">
@@ -307,14 +307,83 @@
   </a>
 
 </div>
+
+
+<!-- =========================
+     DAILY CONSISTENCY CHART
+========================== -->
+
+<section class="consistency-section">
+
+  <h2>Daily Consistency</h2>
+
+  <!-- Month navigation -->
+  <div class="consistency-navigation">
+
+    <button
+      id="consistencyPrevMonth"
+      type="button"
+      aria-label="Previous month">
+      &#8592;
+    </button>
+
+    <h3 id="consistencyMonthLabel" aria-live="polite">
+      Loading month...
+    </h3>
+
+    <button
+      id="consistencyNextMonth"
+      type="button"
+      aria-label="Next month">
+      &#8594;
+    </button>
+
+  </div>
+
+  <!-- Loading / Firebase status -->
+  <div
+    id="consistencyStatus"
+    class="consistency-status"
+    role="status"
+    aria-live="polite">
+    Sign in to view your consistency.
+  </div>
+
+  <!-- Line chart -->
+  <div class="consistency-chart-container">
+
+    <canvas
+      id="consistencyChart"
+      role="img"
+      aria-label="Daily checklist completion percentage by calendar date">
+      Daily consistency chart.
+    </canvas>
+
+  </div>
+
+  <!-- Chart explanation -->
+  <div class="consistency-note">
+    Each point represents your daily checklist completion.
+    Today's percentage may change throughout the day.
+  </div>
+
 </section>
+
+</section>
+
+  
   <!-- =========================
        JAVASCRIPT
   ========================== -->
 
   <!-- Connect this page to script.js -->
 
-  <script type="module" src="script.js"></script>
+
+<!-- Chart.js library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"></script>
+
+<!-- Existing website JavaScript -->
+<script type="module" src="script.js"></script>
 
 
 </body>
