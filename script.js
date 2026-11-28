@@ -1,3 +1,4 @@
+
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 
 import {
@@ -8,7 +9,12 @@ import {
   serverTimestamp,
   collection,
   onSnapshot,
-  runTransaction
+  runTransaction,
+  query,
+  orderBy,
+  documentId,
+  startAt,
+  endBefore
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 import {
@@ -31,18 +37,15 @@ const firebaseConfig = {
   appId: "1:159472568464:web:7a7e227275bdc5e7faf015"
 };
 
-
 // -------------------------
 // INITIALIZE FIREBASE
 // -------------------------
 
 const app = initializeApp(firebaseConfig);
-
 const db = getFirestore(app);
-
 const auth = getAuth(app);
-
 const provider = new GoogleAuthProvider();
+
 // -------------------------
 // SETTINGS
 // -------------------------
@@ -51,15 +54,9 @@ const TOTAL_DAYS = 60;
 
 const START_YEAR = 2026;
 
-// JavaScript months start at 0
-// January = 0
-// February = 1
-// ...
-// September = 8
+// January = 0, September = 8, November = 10
 const START_MONTH = 10;
-
 const START_DAY = 11;
-
 
 // -------------------------
 // CREATE START DATE
@@ -71,19 +68,15 @@ const startDate = new Date(
   START_DAY
 );
 
-
 // -------------------------
 // CALCULATE END DATE
 // -------------------------
 
 const endDate = new Date(startDate);
 
-// Day 1 is September 20.
-// Day 60 is 59 days after the starting date.
 endDate.setDate(
   endDate.getDate() + TOTAL_DAYS - 1
 );
-
 
 // -------------------------
 // GET TODAY'S DATE
@@ -91,13 +84,9 @@ endDate.setDate(
 
 const today = new Date();
 
-
 // -------------------------
 // CONVERT DATES TO UTC
 // -------------------------
-
-// Using UTC here prevents daylight-saving-time
-// changes from affecting the number of days.
 
 const startUTC = Date.UTC(
   startDate.getFullYear(),
@@ -111,9 +100,8 @@ const todayUTC = Date.UTC(
   today.getDate()
 );
 
-
 // -------------------------
-// CALCULATE DAYS
+// CALCULATE JOURNEY DAYS
 // -------------------------
 
 const millisecondsPerDay =
@@ -123,35 +111,24 @@ let daysElapsed = Math.floor(
   (todayUTC - startUTC) / millisecondsPerDay
 );
 
-
-// Don't allow negative values
 if (daysElapsed < 0) {
   daysElapsed = 0;
 }
 
-
-// Don't allow values beyond 60
 if (daysElapsed > TOTAL_DAYS) {
   daysElapsed = TOTAL_DAYS;
 }
 
-
-// September 20 = Day 1
 const currentDay = Math.min(
   daysElapsed + 1,
   TOTAL_DAYS
 );
 
-
-// Percentage of completed days
 const percentage =
   (daysElapsed / TOTAL_DAYS) * 100;
 
-
-// Days still remaining
 const daysRemaining =
   TOTAL_DAYS - daysElapsed;
-
 
 // -------------------------
 // FORMAT DATES
@@ -163,87 +140,42 @@ const dateOptions = {
   year: "numeric"
 };
 
-
 // -------------------------
-// DISPLAY START DATE
+// DISPLAY JOURNEY INFORMATION
 // -------------------------
 
 document.getElementById("startDate").textContent =
   "Start: " +
-  startDate.toLocaleDateString(
-    "en-US",
-    dateOptions
-  );
-
-
-// -------------------------
-// DISPLAY END DATE
-// -------------------------
+  startDate.toLocaleDateString("en-US", dateOptions);
 
 document.getElementById("endDate").textContent =
-  "Day " +
-  TOTAL_DAYS +
-  ": " +
-  endDate.toLocaleDateString(
-    "en-US",
-    dateOptions
-  );
-
-
-// -------------------------
-// DISPLAY CURRENT DAY
-// -------------------------
+  "Day " + TOTAL_DAYS + ": " +
+  endDate.toLocaleDateString("en-US", dateOptions);
 
 document.getElementById("day").textContent =
-  "Day " +
-  currentDay +
-  " of " +
-  TOTAL_DAYS;
-
-
-// -------------------------
-// DISPLAY PERCENTAGE
-// -------------------------
+  "Day " + currentDay + " of " + TOTAL_DAYS;
 
 document.getElementById("percentage").textContent =
-  percentage.toFixed(1) +
-  "% Complete";
-
-
-// -------------------------
-// DISPLAY DAYS REMAINING
-// -------------------------
+  percentage.toFixed(1) + "% Complete";
 
 document.getElementById("remaining").textContent =
-  daysRemaining +
-  " Days Remaining";
-
-
-// -------------------------
-// DISPLAY FINISH LABEL
-// -------------------------
+  daysRemaining + " Days Remaining";
 
 document.getElementById("finishLabel").textContent =
   "DAY " + TOTAL_DAYS;
 
-
 // -------------------------
-// UPDATE GREEN ROAD
+// UPDATE ROAD AND WALKER
 // -------------------------
 
 document.getElementById("roadProgress").style.width =
   percentage + "%";
 
-
-// -------------------------
-// MOVE WALKER
-// -------------------------
-
 document.getElementById("walker").style.left =
   percentage + "%";
 
 // -------------------------
-// GOOGLE SIGN-IN BUTTON
+// GOOGLE SIGN-IN
 // -------------------------
 
 const signInButton =
@@ -252,54 +184,28 @@ const signInButton =
 const userStatus =
   document.getElementById("userStatus");
 
-
 signInButton.addEventListener("click", async () => {
-
   try {
-
-    await signInWithPopup(
-      auth,
-      provider
-    );
-
+    await signInWithPopup(auth, provider);
   } catch (error) {
-
-    console.error(
-      "Sign-in error:",
-      error
-    );
-
+    console.error("Sign-in error:", error);
   }
-
 });
-
 
 // -------------------------
 // CHECK SIGN-IN STATUS
 // -------------------------
 
 onAuthStateChanged(auth, (user) => {
-
   if (user) {
-
-    signInButton.style.display =
-      "none";
-
+    signInButton.style.display = "none";
     userStatus.textContent =
       "Signed in as " + user.email;
-
   } else {
-
-    signInButton.style.display =
-      "inline-block";
-
-    userStatus.textContent =
-      "Not signed in";
-
+    signInButton.style.display = "inline-block";
+    userStatus.textContent = "Not signed in";
   }
-
 });
-
 
 // -------------------------
 // DAILY CHECKLIST
@@ -310,9 +216,7 @@ const checklistItems = [
   "morningExercise",
   "morningPrayer",
   "morningJournal",
-
   "life20Minutes",
-
   "screensCar",
   "nightTeeth",
   "nightExercise",
@@ -320,312 +224,197 @@ const checklistItems = [
   "nightJournal"
 ];
 
-
-// Show today's date above checklist
 document.getElementById("checklistDate").textContent =
-  today.toLocaleDateString(
-    "en-US",
-    dateOptions
-  );
-
+  today.toLocaleDateString("en-US", dateOptions);
 
 // -------------------------
 // UPDATE DAILY PROGRESS
 // -------------------------
 
 function updateDailyProgress() {
-
   let completed = 0;
 
   checklistItems.forEach((itemId) => {
-
-    const checkbox =
-      document.getElementById(itemId);
+    const checkbox = document.getElementById(itemId);
 
     if (checkbox.checked) {
       completed++;
     }
-
   });
 
+  const total = checklistItems.length;
+  const dailyPercent = (completed / total) * 100;
 
-  const total =
-    checklistItems.length;
+  document.getElementById("dailyProgressText").textContent =
+    completed + " of " + total + " completed";
 
+  document.getElementById("dailyPercentage").textContent =
+    dailyPercent.toFixed(1) + "%";
 
-  const dailyPercent =
-    (completed / total) * 100;
-
-
-  document.getElementById(
-    "dailyProgressText"
-  ).textContent =
-    completed +
-    " of " +
-    total +
-    " completed";
-
-
-  document.getElementById(
-    "dailyPercentage"
-  ).textContent =
-    dailyPercent.toFixed(1) +
-    "%";
-
-
-  document.getElementById(
-    "dailyProgressBar"
-  ).style.width =
+  document.getElementById("dailyProgressBar").style.width =
     dailyPercent + "%";
-
 }
-
-
-// -------------------------
-// LISTEN FOR CHECKBOX CHANGES
-// -------------------------
 
 updateDailyProgress();
 
 // -------------------------
-// FIRESTORE CHECKLIST SAVE
+// FIRESTORE CHECKLIST DATE
 // -------------------------
 
 function getTodayKey() {
+  const year = today.getFullYear();
 
-  const year =
-    today.getFullYear();
+  const month = String(today.getMonth() + 1)
+    .padStart(2, "0");
 
-  const month =
-    String(today.getMonth() + 1)
-      .padStart(2, "0");
-
-  const day =
-    String(today.getDate())
-      .padStart(2, "0");
+  const day = String(today.getDate())
+    .padStart(2, "0");
 
   return `${year}-${month}-${day}`;
 }
 
-
-const todayKey =
-  getTodayKey();
-
+const todayKey = getTodayKey();
 
 // -------------------------
 // SAVE TODAY'S CHECKLIST
 // -------------------------
 
 async function saveTodayChecklist() {
+  const user = auth.currentUser;
 
-  const user =
-    auth.currentUser;
-
-  // Do not save unless signed in
   if (!user) {
     return;
   }
 
+  // Prevent an overnight-open tab from
+  // saving today's changes to yesterday's date.
+  if (getStreakTodayKey() !== todayKey) {
+    window.location.reload();
+    return;
+  }
 
   const checklistData = {};
-
   let completed = 0;
 
-
   checklistItems.forEach((itemId) => {
-
     const checked =
       document.getElementById(itemId).checked;
 
-    checklistData[itemId] =
-      checked;
+    checklistData[itemId] = checked;
 
     if (checked) {
       completed++;
     }
-
   });
 
+  const total = checklistItems.length;
+  const dailyPercent = (completed / total) * 100;
 
-  const total =
-    checklistItems.length;
-
-  const dailyPercent =
-    (completed / total) * 100;
-
-
-  const logReference =
-    doc(
-      db,
-      "users",
-      user.uid,
-      "dailyLogs",
-      todayKey
-    );
-
+  const logReference = doc(
+    db,
+    "users",
+    user.uid,
+    "dailyLogs",
+    todayKey
+  );
 
   await setDoc(
     logReference,
     {
       date: todayKey,
-
       checklist: checklistData,
-
       completed: completed,
-
       total: total,
-
       percentage: dailyPercent,
-
       updatedAt: serverTimestamp()
     },
     {
       merge: true
     }
   );
-
 }
-
 
 // -------------------------
 // LOAD TODAY'S CHECKLIST
 // -------------------------
 
 async function loadTodayChecklist() {
-
-  const user =
-    auth.currentUser;
+  const user = auth.currentUser;
 
   if (!user) {
     return;
   }
 
+  const logReference = doc(
+    db,
+    "users",
+    user.uid,
+    "dailyLogs",
+    todayKey
+  );
 
-  const logReference =
-    doc(
-      db,
-      "users",
-      user.uid,
-      "dailyLogs",
-      todayKey
-    );
-
-
-  const snapshot =
-    await getDoc(logReference);
-
+  const snapshot = await getDoc(logReference);
 
   if (snapshot.exists()) {
-
-    const data =
-      snapshot.data();
-
+    const data = snapshot.data();
 
     if (data.checklist) {
-
       checklistItems.forEach((itemId) => {
-
-        document.getElementById(
-          itemId
-        ).checked =
+        document.getElementById(itemId).checked =
           data.checklist[itemId] || false;
-
       });
-
     }
-
   } else {
-
-    // No record for today means
-    // start with a fresh checklist.
-
     checklistItems.forEach((itemId) => {
-
-      document.getElementById(
-        itemId
-      ).checked = false;
-
+      document.getElementById(itemId).checked = false;
     });
-
   }
 
-
   updateDailyProgress();
-
 }
-
 
 // -------------------------
 // SAVE WHEN CHECKBOX CHANGES
 // -------------------------
 
 checklistItems.forEach((itemId) => {
+  const checkbox = document.getElementById(itemId);
 
-  const checkbox =
-    document.getElementById(itemId);
+  checkbox.addEventListener("change", async () => {
+    updateDailyProgress();
 
+    // Immediately update chart while saving.
+    const previewId = previewConsistencyToday();
 
-  checkbox.addEventListener(
-    "change",
-    async () => {
-
-      updateDailyProgress();
-
-      try {
-
-        await saveTodayChecklist();
-
-      } catch (error) {
-
-        console.error(
-          "Checklist save error:",
-          error
-        );
-
-      }
-
+    try {
+      await saveTodayChecklist();
+      finishConsistencyPreview(previewId, true);
+    } catch (error) {
+      finishConsistencyPreview(previewId, false);
+      console.error("Checklist save error:", error);
     }
-  );
-
+  });
 });
-
 
 // -------------------------
 // LOAD CHECKLIST AFTER LOGIN
 // -------------------------
 
-onAuthStateChanged(
-  auth,
-  async (user) => {
-
-    if (user) {
-
-      try {
-
-        await loadTodayChecklist();
-
-      } catch (error) {
-
-        console.error(
-          "Checklist load error:",
-          error
-        );
-
-      }
-
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    try {
+      await loadTodayChecklist();
+    } catch (error) {
+      console.error("Checklist load error:", error);
     }
-
   }
-);
+});
 
-
-// Set initial progress
 updateDailyProgress();
 
-
-/* -------------------------
-   PORN-FREE STREAK TRACKER
-------------------------- */
+// =================================================
+// PORN-FREE STREAK TRACKER
+// =================================================
 
 const streakCount =
   document.getElementById("streakCount");
@@ -645,7 +434,6 @@ let unsubscribeStreak = null;
 let creatingStreak = false;
 let resettingStreak = false;
 
-
 // -------------------------
 // CURRENT LOCAL DATE
 // -------------------------
@@ -655,17 +443,14 @@ function getStreakTodayKey() {
 
   const year = now.getFullYear();
 
-  const month = String(
-    now.getMonth() + 1
-  ).padStart(2, "0");
+  const month = String(now.getMonth() + 1)
+    .padStart(2, "0");
 
-  const day = String(
-    now.getDate()
-  ).padStart(2, "0");
+  const day = String(now.getDate())
+    .padStart(2, "0");
 
   return `${year}-${month}-${day}`;
 }
-
 
 // -------------------------
 // CALCULATE STREAK DAYS
@@ -684,14 +469,12 @@ function calculateStreakDays(
   const startUTC = Date.UTC(sy, sm - 1, sd);
   const endUTC = Date.UTC(ey, em - 1, ed);
 
-  const difference =
-    Math.round(
-      (endUTC - startUTC) / 86400000
-    );
+  const difference = Math.round(
+    (endUTC - startUTC) / 86400000
+  );
 
   return Math.max(1, difference + 1);
 }
-
 
 // -------------------------
 // UPDATE STREAK DISPLAY
@@ -710,11 +493,9 @@ function updateStreakDisplay() {
   const displayDate =
     new Date(year, month - 1, day);
 
-  const days =
-    calculateStreakDays(streakStartKey);
+  const days = calculateStreakDays(streakStartKey);
 
-  streakCount.textContent =
-    "Day " + days;
+  streakCount.textContent = "Day " + days;
 
   streakStartDate.textContent =
     "Start Date: " +
@@ -724,14 +505,11 @@ function updateStreakDisplay() {
     );
 }
 
-
 // -------------------------
 // LOAD AND SYNC STREAK
 // -------------------------
 
 onAuthStateChanged(auth, (user) => {
-
-  // Stop listening to the previous account.
   if (unsubscribeStreak) {
     unsubscribeStreak();
     unsubscribeStreak = null;
@@ -750,8 +528,7 @@ onAuthStateChanged(auth, (user) => {
     return;
   }
 
-  streakStatus.textContent =
-    "Loading streak...";
+  streakStatus.textContent = "Loading streak...";
 
   const streakRef = doc(
     db,
@@ -765,15 +542,11 @@ onAuthStateChanged(auth, (user) => {
     streakRef,
 
     async (snapshot) => {
-
       if (streakUserId !== user.uid) {
         return;
       }
 
-      // First time using the streak tracker:
-      // automatically begin on today's date.
       if (!snapshot.exists()) {
-
         if (creatingStreak) {
           return;
         }
@@ -784,31 +557,22 @@ onAuthStateChanged(auth, (user) => {
           "Starting your streak...";
 
         try {
-
           await runTransaction(
             db,
             async (transaction) => {
-
               const current =
                 await transaction.get(streakRef);
 
-              // Don't overwrite a streak created
-              // simultaneously on another device.
               if (!current.exists()) {
-
                 transaction.set(streakRef, {
                   startDate: getStreakTodayKey(),
                   createdAt: serverTimestamp(),
                   updatedAt: serverTimestamp()
                 });
-
               }
-
             }
           );
-
         } catch (error) {
-
           console.error(
             "Streak initialization error:",
             error
@@ -818,7 +582,6 @@ onAuthStateChanged(auth, (user) => {
             streakStatus.textContent =
               "Could not start streak. Check Firebase access.";
           }
-
         } finally {
           creatingStreak = false;
         }
@@ -826,8 +589,7 @@ onAuthStateChanged(auth, (user) => {
         return;
       }
 
-      const savedDate =
-        snapshot.data().startDate;
+      const savedDate = snapshot.data().startDate;
 
       if (
         typeof savedDate !== "string" ||
@@ -843,8 +605,7 @@ onAuthStateChanged(auth, (user) => {
 
       updateStreakDisplay();
 
-      resetStreakButton.disabled =
-        resettingStreak;
+      resetStreakButton.disabled = resettingStreak;
 
       if (!resettingStreak) {
         streakStatus.textContent =
@@ -852,11 +613,9 @@ onAuthStateChanged(auth, (user) => {
             ? "Showing cached streak data."
             : "Streak synchronized.";
       }
-
     },
 
     (error) => {
-
       console.error(
         "Streak synchronization error:",
         error
@@ -868,12 +627,9 @@ onAuthStateChanged(auth, (user) => {
 
         resetStreakButton.disabled = true;
       }
-
     }
   );
-
 });
-
 
 // -------------------------
 // RESET STREAK
@@ -882,7 +638,6 @@ onAuthStateChanged(auth, (user) => {
 resetStreakButton.addEventListener(
   "click",
   async () => {
-
     const user = auth.currentUser;
 
     if (
@@ -896,7 +651,6 @@ resetStreakButton.addEventListener(
     const currentDays =
       calculateStreakDays(streakStartKey);
 
-    // Require confirmation before resetting.
     const confirmed = window.confirm(
       `Reset your current streak (Day ${currentDays})?\n\n` +
       "Your previous streak will be saved to history.\n" +
@@ -921,7 +675,6 @@ resetStreakButton.addEventListener(
       "current"
     );
 
-    // Generate a unique history ID.
     const historyRef = doc(
       collection(
         db,
@@ -932,11 +685,9 @@ resetStreakButton.addEventListener(
     );
 
     try {
-
       await runTransaction(
         db,
         async (transaction) => {
-
           const snapshot =
             await transaction.get(streakRef);
 
@@ -958,8 +709,7 @@ resetStreakButton.addEventListener(
             );
           }
 
-          const resetDate =
-            getStreakTodayKey();
+          const resetDate = getStreakTodayKey();
 
           const daysReached =
             calculateStreakDays(
@@ -967,7 +717,7 @@ resetStreakButton.addEventListener(
               resetDate
             );
 
-          // Save the old streak permanently.
+          // Preserve old streak in history.
           transaction.set(historyRef, {
             startDate: previousStart,
             endDate: resetDate,
@@ -975,7 +725,7 @@ resetStreakButton.addEventListener(
             resetAt: serverTimestamp()
           });
 
-          // Begin a new streak today.
+          // Start a new streak.
           transaction.set(
             streakRef,
             {
@@ -986,7 +736,6 @@ resetStreakButton.addEventListener(
               merge: true
             }
           );
-
         }
       );
 
@@ -994,43 +743,578 @@ resetStreakButton.addEventListener(
         streakStatus.textContent =
           "Streak reset. Previous streak saved!";
       }
-
     } catch (error) {
-
-      console.error(
-        "Streak reset error:",
-        error
-      );
+      console.error("Streak reset error:", error);
 
       if (streakUserId === user.uid) {
         streakStatus.textContent =
           "Reset failed. Previous streak preserved.";
       }
-
     } finally {
-
       resettingStreak = false;
 
       if (streakUserId === user.uid) {
-        resetStreakButton.disabled =
-          !streakStartKey;
+        resetStreakButton.disabled = !streakStartKey;
       }
-
     }
-
   }
 );
 
+// Refresh streak day periodically.
+setInterval(updateStreakDisplay, 60000);
+
+// =================================================
+// DAILY CONSISTENCY CHART
+// =================================================
+
+const consistencyCanvas =
+  document.getElementById("consistencyChart");
+
+const consistencyMonthLabel =
+  document.getElementById("consistencyMonthLabel");
+
+const consistencyStatus =
+  document.getElementById("consistencyStatus");
+
+const consistencyPrevMonth =
+  document.getElementById("consistencyPrevMonth");
+
+const consistencyNextMonth =
+  document.getElementById("consistencyNextMonth");
+
+// Start with current calendar month.
+let consistencyMonth = new Date();
+consistencyMonth.setDate(1);
+
+let consistencyChart = null;
+let consistencyUserId = null;
+let consistencyUnsubscribe = null;
+let consistencyRequestId = 0;
+let consistencyLoaded = false;
+let consistencyRecords = new Map();
+let consistencyDateKeys = [];
+let consistencyPreview = null;
+let consistencyEditId = 0;
 
 // -------------------------
-// REFRESH STREAK DAY
+// DATE HELPERS
 // -------------------------
 
-// Keep the displayed day current if
-// the website stays open past midnight.
+function consistencyDateKey(year, month, day) {
+  return (
+    `${year}-` +
+    `${String(month + 1).padStart(2, "0")}-` +
+    `${String(day).padStart(2, "0")}`
+  );
+}
 
-setInterval(
-  updateStreakDisplay,
-  60000
+function consistencyDateFromKey(key) {
+  const [year, month, day] =
+    key.split("-").map(Number);
+
+  return new Date(year, month - 1, day);
+}
+
+// -------------------------
+// MONTH NAVIGATION
+// -------------------------
+
+function updateConsistencyNavigation() {
+  const now = new Date();
+
+  const currentMonth = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    1
+  );
+
+  consistencyMonthLabel.textContent =
+    consistencyMonth.toLocaleDateString(
+      "en-US",
+      {
+        month: "long",
+        year: "numeric"
+      }
+    );
+
+  consistencyPrevMonth.disabled =
+    !consistencyUserId || !consistencyChart;
+
+  consistencyNextMonth.disabled =
+    !consistencyUserId ||
+    !consistencyChart ||
+    consistencyMonth >= currentMonth;
+}
+
+// -------------------------
+// RENDER DAILY CONSISTENCY
+// -------------------------
+
+function renderConsistencyChart() {
+  if (!consistencyChart) {
+    return;
+  }
+
+  const labels = [];
+  const percentages = [];
+
+  consistencyDateKeys = [];
+
+  if (consistencyLoaded) {
+    const year = consistencyMonth.getFullYear();
+    const month = consistencyMonth.getMonth();
+
+    const daysInMonth =
+      new Date(year, month + 1, 0).getDate();
+
+    const currentDateKey = getStreakTodayKey();
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = consistencyDateKey(
+        year,
+        month,
+        day
+      );
+
+      // Stop at today; do not display future dates.
+      if (key > currentDateKey) {
+        break;
+      }
+
+      // Missing past days count as 0%.
+      // Invalid saved percentages remain gaps.
+      let value = consistencyRecords.has(key)
+        ? consistencyRecords.get(key)
+        : 0;
+
+      // Immediately preview today's changes.
+      if (
+        consistencyPreview &&
+        consistencyPreview.userId === consistencyUserId &&
+        consistencyPreview.key === key
+      ) {
+        value = consistencyPreview.percentage;
+      }
+
+      labels.push(`${month + 1}/${day}`);
+      percentages.push(value);
+      consistencyDateKeys.push(key);
+    }
+  }
+
+  consistencyChart.data.labels = labels;
+  consistencyChart.data.datasets[0].data =
+    percentages;
+
+  consistencyChart.update("none");
+}
+
+// -------------------------
+// LOAD SELECTED MONTH
+// -------------------------
+
+function loadConsistencyMonth() {
+  consistencyRequestId++;
+
+  const requestId = consistencyRequestId;
+
+  // Stop previous month listener.
+  if (consistencyUnsubscribe) {
+    consistencyUnsubscribe();
+    consistencyUnsubscribe = null;
+  }
+
+  consistencyLoaded = false;
+  consistencyRecords = new Map();
+
+  updateConsistencyNavigation();
+  renderConsistencyChart();
+
+  if (!consistencyUserId) {
+    consistencyStatus.textContent =
+      "Sign in to view your consistency.";
+    return;
+  }
+
+  if (!consistencyChart) {
+    consistencyStatus.textContent =
+      "Chart.js did not load. Check your connection and refresh.";
+    return;
+  }
+
+  consistencyStatus.textContent =
+    "Loading consistency data...";
+
+  const year = consistencyMonth.getFullYear();
+  const month = consistencyMonth.getMonth();
+
+  const monthStart = consistencyDateKey(
+    year,
+    month,
+    1
+  );
+
+  const nextMonthStart = new Date(
+    year,
+    month + 1,
+    1
+  );
+
+  const monthEnd = consistencyDateKey(
+    nextMonthStart.getFullYear(),
+    nextMonthStart.getMonth(),
+    1
+  );
+
+  // Read existing records by YYYY-MM-DD document ID.
+  const monthQuery = query(
+    collection(
+      db,
+      "users",
+      consistencyUserId,
+      "dailyLogs"
+    ),
+    orderBy(documentId()),
+    startAt(monthStart),
+    endBefore(monthEnd)
+  );
+
+  consistencyUnsubscribe = onSnapshot(
+    monthQuery,
+
+    (snapshot) => {
+      if (requestId !== consistencyRequestId) {
+        return;
+      }
+
+      const records = new Map();
+      let invalidCount = 0;
+
+      snapshot.forEach((dayDocument) => {
+        const savedPercentage =
+          dayDocument.data().percentage;
+
+        // Use the ORIGINAL stored percentage.
+        // Do not recalculate historical records.
+        if (
+          typeof savedPercentage === "number" &&
+          Number.isFinite(savedPercentage) &&
+          savedPercentage >= 0 &&
+          savedPercentage <= 100
+        ) {
+          records.set(
+            dayDocument.id,
+            savedPercentage
+          );
+        } else {
+          records.set(dayDocument.id, null);
+          invalidCount++;
+        }
+      });
+
+      consistencyRecords = records;
+      consistencyLoaded = true;
+
+      renderConsistencyChart();
+
+      if (snapshot.metadata.fromCache) {
+        consistencyStatus.textContent =
+          "Showing cached data. Some records may not be up to date.";
+      } else if (invalidCount > 0) {
+        consistencyStatus.textContent =
+          `${invalidCount} saved day(s) have invalid percentages and appear as gaps.`;
+      } else if (snapshot.empty) {
+        consistencyStatus.textContent =
+          "No saved entries this month. Missing past days show 0%.";
+      } else {
+        consistencyStatus.textContent =
+          "Up to date. Tap a point to see its percentage.";
+      }
+    },
+
+    (error) => {
+      if (requestId !== consistencyRequestId) {
+        return;
+      }
+
+      console.error(
+        "Consistency chart load error:",
+        error
+      );
+
+      consistencyLoaded = false;
+      renderConsistencyChart();
+
+      consistencyStatus.textContent =
+        "Could not load consistency data. Check your connection or Firebase access.";
+    }
+  );
+}
+
+// -------------------------
+// PREVIEW TODAY'S CHECKLIST
+// -------------------------
+
+function previewConsistencyToday() {
+  const user = auth.currentUser;
+
+  if (
+    !user ||
+    getStreakTodayKey() !== todayKey
+  ) {
+    return null;
+  }
+
+  const completed = checklistItems.reduce(
+    (count, id) =>
+      count +
+      (document.getElementById(id).checked ? 1 : 0),
+    0
+  );
+
+  const editId = ++consistencyEditId;
+
+  consistencyPreview = {
+    editId: editId,
+    userId: user.uid,
+    key: getStreakTodayKey(),
+    percentage:
+      (completed / checklistItems.length) * 100
+  };
+
+  renderConsistencyChart();
+
+  return editId;
+}
+
+// -------------------------
+// FINISH CHECKLIST PREVIEW
+// -------------------------
+
+function finishConsistencyPreview(editId, saved) {
+  if (
+    editId === null ||
+    consistencyPreview?.editId !== editId
+  ) {
+    return;
+  }
+
+  consistencyPreview = null;
+
+  renderConsistencyChart();
+
+  if (!saved) {
+    consistencyStatus.textContent =
+      "Today's change could not be saved. The chart shows stored data.";
+  }
+}
+
+// -------------------------
+// CREATE CHART.JS LINE CHART
+// -------------------------
+
+if (typeof window.Chart === "function") {
+  consistencyChart = new window.Chart(
+    consistencyCanvas,
+    {
+      type: "line",
+
+      data: {
+        labels: [],
+
+        datasets: [
+          {
+            label: "Daily completion",
+            data: [],
+
+            borderColor: "#4caf50",
+            backgroundColor: "#4caf50",
+
+            borderWidth: 2.5,
+            tension: 0.2,
+
+            pointRadius: 3,
+            pointHoverRadius: 6,
+            pointHitRadius: 12,
+
+            fill: false,
+            spanGaps: false
+          }
+        ]
+      },
+
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        interaction: {
+          mode: "nearest",
+          intersect: false
+        },
+
+        plugins: {
+          legend: {
+            display: false
+          },
+
+          tooltip: {
+            callbacks: {
+              title: (items) => {
+                const key =
+                  consistencyDateKeys[
+                    items[0].dataIndex
+                  ];
+
+                return key
+                  ? consistencyDateFromKey(
+                      key
+                    ).toLocaleDateString(
+                      "en-US",
+                      dateOptions
+                    )
+                  : "";
+              },
+
+              label: (context) => {
+                const value =
+                  context.parsed.y;
+
+                const percentageText =
+                  value.toLocaleString(
+                    "en-US",
+                    {
+                      maximumFractionDigits: 2
+                    }
+                  );
+
+                const isToday =
+                  consistencyDateKeys[
+                    context.dataIndex
+                  ] === getStreakTodayKey();
+
+                return (
+                  `Completion: ${percentageText}%` +
+                  (isToday ? " (in progress)" : "")
+                );
+              }
+            }
+          }
+        },
+
+        scales: {
+          y: {
+            min: 0,
+            max: 100,
+
+            ticks: {
+              stepSize: 25,
+              callback: (value) => `${value}%`
+            }
+          },
+
+          x: {
+            grid: {
+              display: false
+            },
+
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 9,
+              maxRotation: 0
+            }
+          }
+        }
+      }
+    }
+  );
+}
+
+// -------------------------
+// PREVIOUS MONTH BUTTON
+// -------------------------
+
+consistencyPrevMonth.addEventListener(
+  "click",
+  () => {
+    consistencyMonth = new Date(
+      consistencyMonth.getFullYear(),
+      consistencyMonth.getMonth() - 1,
+      1
+    );
+
+    loadConsistencyMonth();
+  }
 );
 
+// -------------------------
+// NEXT MONTH BUTTON
+// -------------------------
+
+consistencyNextMonth.addEventListener(
+  "click",
+  () => {
+    const now = new Date();
+
+    const next = new Date(
+      consistencyMonth.getFullYear(),
+      consistencyMonth.getMonth() + 1,
+      1
+    );
+
+    const currentMonth = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      1
+    );
+
+    // Do not navigate into future months.
+    if (next > currentMonth) {
+      return;
+    }
+
+    consistencyMonth = next;
+
+    loadConsistencyMonth();
+  }
+);
+
+// -------------------------
+// LOAD CHART AFTER SIGN-IN
+// -------------------------
+
+onAuthStateChanged(auth, (user) => {
+  consistencyUserId = user ? user.uid : null;
+
+  consistencyPreview = null;
+
+  loadConsistencyMonth();
+});
+
+// -------------------------
+// HANDLE NEW CALENDAR DAY
+// -------------------------
+
+// The original checklist captures its date
+// when the website first loads.
+//
+// If the page stays open overnight,
+// refresh it so the new day gets its own
+// Firebase document.
+
+function reloadIfNewDay() {
+  if (getStreakTodayKey() !== todayKey) {
+    window.location.reload();
+  }
+}
+
+setInterval(reloadIfNewDay, 30000);
+
+// Also check when returning to the browser tab.
+document.addEventListener(
+  "visibilitychange",
+  () => {
+    if (!document.hidden) {
+      reloadIfNewDay();
+    }
+  }
+);
