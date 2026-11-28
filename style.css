@@ -560,3 +560,151 @@ h1 {
   }
 
 }
+
+
+/* -------------------------
+   DAILY CONSISTENCY CHART
+------------------------- */
+
+.consistency-section {
+  width: 100%;
+  margin: 35px auto 0 auto;
+  padding: 30px 20px;
+
+  background-color: white;
+  border-radius: 12px;
+
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.consistency-section h2 {
+  font-size: 26px;
+  margin: 0 0 25px 0;
+}
+
+/* -------------------------
+   MONTH NAVIGATION
+------------------------- */
+
+.consistency-navigation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+
+  margin-bottom: 20px;
+}
+
+.consistency-navigation h3 {
+  font-size: 20px;
+  font-weight: bold;
+  margin: 0;
+
+  min-width: 160px;
+}
+
+.consistency-navigation button {
+  width: 38px;
+  height: 38px;
+
+  border: none;
+  border-radius: 8px;
+
+  background-color: #f0f0f0;
+  color: #333;
+
+  font-size: 22px;
+  cursor: pointer;
+
+  transition: background-color 0.2s ease;
+}
+
+.consistency-navigation button:hover:not(:disabled) {
+  background-color: #dcdcdc;
+}
+
+.consistency-navigation button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* -------------------------
+   CHART STATUS
+------------------------- */
+
+.consistency-status {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 15px;
+}
+
+/* -------------------------
+   CHART CONTAINER
+------------------------- */
+
+.consistency-chart-container {
+  position: relative;
+
+  width: 100%;
+  height: 330px;
+
+  margin: 15px auto 0 auto;
+}
+
+#consistencyChart {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* -------------------------
+   CHART EXPLANATION
+------------------------- */
+
+.consistency-note {
+  font-size: 13px;
+  color: #777;
+  line-height: 1.5;
+
+  margin-top: 20px;
+}
+
+/* -------------------------
+   CONSISTENCY CHART - MOBILE
+------------------------- */
+
+@media (max-width: 600px) {
+
+  .consistency-section {
+    padding: 25px 12px;
+  }
+
+  .consistency-section h2 {
+    font-size: 23px;
+  }
+
+  .consistency-navigation {
+    gap: 10px;
+  }
+
+  .consistency-navigation h3 {
+    font-size: 17px;
+    min-width: 135px;
+  }
+
+  .consistency-navigation button {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+
+  .consistency-chart-container {
+    height: 280px;
+  }
+
+  .consistency-note {
+    font-size: 12px;
+  }
+
+}
