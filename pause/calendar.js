@@ -111,7 +111,8 @@ function calendar(compact) {
 }
 function fullCalendar() {
   screen("calendar-page", "My Calendar", leaveCalendar);
-  if (returnTo === "pause") topbar.firstChild.append(btn("Return to Pause", leaveCalendar, "link"));
+  if (returnTo === "pause")
+    topbar.firstChild.append(btn("Return", leaveCalendar, "link", "Return to Take a breath"));
   const pick = input("month", month);
   pick.min = "0001-01";
   pick.max = M.now().today.slice(0, 7);

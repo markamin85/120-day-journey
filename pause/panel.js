@@ -14,6 +14,7 @@ let port,
   key,
   data,
   persistent = false;
+let firstName = "";
 let page = "home",
   returnTo = "home",
   session,
@@ -111,7 +112,11 @@ function btn(text, action, cls = "", aria) {
 }
 function icon(name) {
   const paths = {
-    pause: "M9 7v10M15 7v10M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0",
+    import: "M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4",
+    library: "M4 4v16M8 4v16M12 4v16M16 4l4 16",
+    privacy: "M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 11l2 2 4-4",
+    lock: "M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5ZM12 15v2",
+    unlocked: "M7 10V7a5 5 0 0 1 10 0M5 10h14v11H5ZM12 15v2",
     month:
       "M3 6q0-2 2-2h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2ZM3 9h18M8 2v4M16 2v4M8 13h1M13 13h1M8 17h1M13 17h1",
     moon: "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM18 3v6M15 6h6",
@@ -206,29 +211,36 @@ function closePanel() {
   layout();
 }
 function drawHome() {
-  const pause = btn("Pause", () => enter("pause"), "red");
-  pause.prepend(icon("pause"));
-  const calendar = btn("My Calendar", () => enter("calendar"), "cal");
-  calendar.prepend(icon("month"));
-  const tools = line(
-    btn("Import", () => enter("import")),
-    btn("Library", () => enter("library")),
-    btn("Nights", () => enter("nights")),
-    btn("Privacy", () => enter("privacy")),
-  );
-  tools.classList.add("tools");
-  home.replaceChildren(el("div", "launch", pause, calendar), tools);
-  if (signedIn && !key)
-    home.append(
-      btn(head ? "Unlock private tools" : "Set up private tools", () => enter("home"), "unlock"),
-    );
-  if (key) {
-    if (M.due(data, M.now())) home.append(btn("Review last night", morning, "unlock"));
-    home.append(btn("Lock private tools", lock, "unlock"));
+  const toolbar = el("nav", "toolbar");
+  toolbar.setAttribute("aria-label", "Dashboard tools");
+  function tool(name, symbol, action, cls = "", visible = name) {
+    const button = btn(visible, action, cls, name);
+    button.prepend(icon(symbol));
+    button.title = name;
+    toolbar.append(button);
   }
+  if (signedIn) {
+    if (key) tool("Lock private tools", "unlocked", lock, "", "Lock");
+    else
+      tool(
+        head ? "Unlock private tools" : "Set up private tools",
+        "lock",
+        () => enter("home"),
+        "",
+        head ? "Unlock" : "Set up",
+      );
+  }
+  tool("Import", "import", () => enter("import"));
+  tool("Library", "library", () => enter("library"));
+  tool("Nights", "moon", () => enter("nights"));
+  tool("Privacy", "privacy", () => enter("privacy"));
+  tool("My Calendar", "month", () => enter("calendar"), "cal", "Calendar");
+  home.replaceChildren(toolbar);
+  if (key && M.due(data, M.now())) home.append(btn("Review last night", morning, "unlock"));
   layout();
 }
 function lock() {
+  firstName = "";
   key = null;
   data = null;
   persistent = false;
@@ -238,7 +250,16 @@ function lock() {
 }
 async function enter(target) {
   if (!signedIn) {
-    notice("Sign in with Google below to use private tools.");
+    if (target === "pause") {
+      screen("pause", "Take a breath");
+      main.append(
+        heading("Take a moment."),
+        hint(
+          "Sign in on the dashboard for your private calendar. You can still put your phone down now.",
+        ),
+      );
+      offlineActions();
+    } else notice("Sign in with Google below to use private tools.");
     return;
   }
   if (!key) {
@@ -247,7 +268,7 @@ async function enter(target) {
       head = await rpc("head");
     } catch (err) {
       if (target !== "pause") throw err;
-      screen("pause", "Pause");
+      screen("pause", "Take a breath");
       main.append(
         heading("Leave the phone outside the bedroom."),
         hint(
@@ -280,11 +301,11 @@ async function enter(target) {
 // On a locked or unavailable device, leaving must still be immediate.
 function offlineActions() {
   foot.replaceChildren(
-    el("strong", "", "Ready to put your screens away?"),
+    el("strong", "", "Screens away?"),
     btn(
-      "Yes, I’m putting them away now.",
+      "Yes",
       () => {
-        screen("done", "Pause");
+        screen("done", "Take a breath");
         main.append(
           el("div", "success", icon("yes"), heading("You made a good choice.")),
           el("div", "dark", heading("Lock your phone now.")),
@@ -294,16 +315,12 @@ function offlineActions() {
       "primary wide",
     ),
     btn(
-      "No, I’m still struggling.",
+      "No",
       () => {
-        screen("pause", "Pause");
+        screen("pause", "Take a breath");
         main.append(
           heading("Stand up."),
-          el(
-            "p",
-            "reading",
-            "Take your phone to a charger outside the bedroom. Take three slow breaths.",
-          ),
+          el("p", "reading", "Leave your phone outside the bedroom. Take three slow breaths."),
           hint("Call someone you trust if you need support. Keep urgent calls within earshot."),
           btn("Leave this screen", closePanel, "wide"),
         );
@@ -349,6 +366,8 @@ function unlockView() {
         await rpc("save", { rev: null, head: created });
         head = created;
       }
+      if (token !== showing) return;
+      firstName = await rpc("firstName");
       if (token !== showing) return;
       key = unlocked.key;
       data = unlocked.data;
@@ -436,6 +455,7 @@ function restoreView() {
                     files: restored.files,
                   });
                   head = restored.head;
+                  firstName = await rpc("firstName");
                   key = restored.key;
                   data = d;
                   queue = [];
@@ -465,9 +485,33 @@ function privacy() {
   screen("privacy", "Privacy & backup");
   const space = hint("");
   showSpace(space);
+  const name = input("text", data.name ?? firstName);
+  name.maxLength = 40;
+  const reminder = el("textarea");
+  reminder.rows = 3;
+  reminder.maxLength = 240;
+  reminder.value = data.reminder ?? "";
+  reminder.placeholder = defaultReminder;
   const preferred = input("text", data.place);
   preferred.maxLength = 80;
   main.append(
+    card(
+      heading("Bedtime reminder"),
+      label("First name", name),
+      label("Message above the calendar", reminder),
+      hint("Leave the message blank to use the default. Changes stay on this device."),
+      btn(
+        "Save reminder",
+        async () => {
+          await save((d) => {
+            d.name = name.value.trim();
+            d.reminder = reminder.value;
+          });
+          notice("Reminder saved.");
+        },
+        "primary wide",
+      ),
+    ),
     card(
       heading("Where will your phone go?"),
       label("Charging spot", preferred),
@@ -524,28 +568,37 @@ function privacy() {
 }
 function actions() {
   foot.replaceChildren(
-    el("strong", "", "Ready to put your screens away?"),
-    btn("Yes, I’m putting them away now.", accept, "primary wide"),
-    btn("No, I’m still struggling.", nextItem, "wide"),
+    el("strong", "", "Screens away?"),
+    btn("Yes", accept, "primary wide"),
+    btn("No", nextItem, "wide"),
   );
 }
+const defaultReminder = "Just get through tonight. These feelings will pass.";
 function pauseView() {
-  screen("pause", "Pause");
+  screen("pause", "Take a breath");
   const s = session;
   if (s.step !== "start") topbar.firstChild.append(btn("Calendar", expandCalendar, "link"));
   actions();
   if (s.step === "start") {
+    const name = data.name ?? firstName;
     main.append(
-      el("p", "lead", "Leave your phone outside the bedroom."),
-      calendar(true),
-      btn("Expand calendar", expandCalendar, "link"),
-      btn(
-        el("span", "spot-text", el("small", "", "CHARGING SPOT"), el("strong", "", data.place)),
-        editSpot,
-        "spot wide",
-        "Edit charging spot and night",
+      el(
+        "section",
+        "invitation",
+        heading(name ? name + ", take control." : "Take control."),
+        el("p", "lead", data.reminder?.trim() ? data.reminder : defaultReminder),
+        el("p", "cue", "Look at the calendar."),
       ),
-      btn("Night of " + shortDate(s.night) + " · Edit", editSpot, "link night-edit"),
+      calendar(true),
+      line(
+        btn("Expand calendar", expandCalendar, "link"),
+        btn(
+          "Night of " + shortDate(s.night) + " · Edit",
+          editSessionDate,
+          "link night-edit",
+          "Edit night date",
+        ),
+      ),
     );
   } else if (s.step === "mood") {
     const grid = el("div", "moods");
@@ -580,40 +633,28 @@ function pauseView() {
       el(
         "p",
         "reading",
-        "Take the phone to your charging spot. Take three slow breaths. You can put it down even if you still want it.",
+        "Leave the phone outside the bedroom. Take three slow breaths. You can put it down even if you still want it.",
       ),
-      el("p", "location", data.place),
       hint("Keep urgent calls within earshot."),
       btn("I’d like support", support, "wide"),
       btn("Leave this screen", closePanel, "link"),
     );
   }
 }
-function editSpot() {
+function editSessionDate() {
   screen("pause", "Tonight", pauseView);
-  const date = input("date", session.night),
-    place = input("text", data.place);
+  const date = input("date", session.night);
   date.max = M.now().today;
-  place.maxLength = 80;
   main.append(
     card(
       label("Night beginning", date),
       hint("Before 5 AM Eastern we use the previous evening."),
-      label("Charging spot", place),
-      hint("Keep urgent calls within reach."),
       btn(
         "Save",
-        async () => {
-          check(
-            M.validDate(date.value, M.now().today) && place.value.trim(),
-            "Check the date and charging spot.",
-          );
-          const s = session;
-          await save((d) => (d.place = place.value.trim()));
-          if (s === session) {
-            s.night = date.value;
-            pauseView();
-          }
+        () => {
+          check(M.validDate(date.value, M.now().today), "Choose a night through today.");
+          session.night = date.value;
+          pauseView();
         },
         "primary wide",
       ),
@@ -659,7 +700,7 @@ async function accept() {
   const s = session;
   if (!s || s.done) return;
   s.done = true;
-  screen("done", "Pause");
+  screen("done", "Take a breath");
   main.append(
     el("div", "success", icon("yes"), heading("You made a good choice.")),
     el("div", "dark", heading("Lock your phone now.")),
@@ -788,6 +829,10 @@ window.addEventListener("message", async (event) => {
   port = event.ports[0];
   signedIn = event.data.signedIn;
   port.onmessage = ({ data: msg }) => {
+    if (msg.start === true && page === "home") {
+      enter("pause").catch(showError);
+      return;
+    }
     if ("toggle" in msg && key) {
       const night = M.now().night;
       save((d) => {

@@ -77,30 +77,71 @@ svg {
     16px Arial,
     sans-serif;
 }
-.launch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+.toolbar {
+  display: flex;
+  gap: clamp(3px, 1.6vw, 20px);
+  align-items: center;
 }
-.launch button {
-  min-height: 55px;
-  font-size: 17px;
-  padding: 8px;
-  box-shadow: 0 2px 4px #20314910;
+.toolbar button,
+.unlock {
+  background: transparent;
+  color: #364961;
+  font-size: 13px;
+  font-weight: 500;
+  border: 0;
+  line-height: 1.15;
+  gap: 6px;
+  padding: 5px;
+  white-space: nowrap;
 }
-.launch .red {
-  background: #c12637;
-  border-color: #b91c32;
-  color: white;
-  font-size: 20px;
+.toolbar svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
 }
-.red svg {
-  width: 25px;
-  height: 25px;
-}
-.cal {
+.toolbar .cal {
+  margin-left: auto;
   background: white;
-  border-color: #ccd4dd;
+  box-shadow: inset 0 0 0 1px #d3dce6;
+  font-weight: 600;
+  padding: 6px 13px;
+  border-radius: 11px;
+}
+.toolbar button:hover {
+  background: #e5ebf1;
+}
+.unlock {
+  min-height: 32px;
+  text-decoration: underline;
+}
+@media (max-width: 685px) {
+  .toolbar {
+    justify-content: space-between;
+    gap: 2px;
+  }
+  .toolbar button {
+    flex-direction: column;
+    min-width: 42px;
+    min-height: 46px;
+    padding: 4px 3px;
+    font-size: 11px;
+    font-weight: 600;
+    gap: 4px;
+  }
+  .toolbar .cal {
+    padding: 4px 8px;
+    margin: 0;
+  }
+}
+@media (max-width: 320px) {
+  .toolbar button {
+    font-size: 10px;
+    padding: 3px 1px;
+    min-width: 38px;
+  }
+  .toolbar .cal {
+    padding: 3px 6px;
+  }
 }
 .line {
   display: flex;
@@ -110,24 +151,6 @@ svg {
 }
 .line > * {
   min-width: 0;
-}
-.line.tools {
-  justify-content: space-around;
-  gap: 0;
-}
-.tools button,
-.unlock {
-  color: #34475b;
-  background: transparent;
-  border: 0;
-  padding: 5px;
-  font-size: 14px;
-}
-.unlock {
-  min-height: 32px;
-  font-weight: 400;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 #view {
   background: var(--base);
@@ -327,15 +350,28 @@ textarea {
 .pause main:has(.moods) {
   padding-top: 6vh;
 }
-.lead {
-  font-size: 17px;
-  font-weight: 500;
-  color: #e3ecf6;
+.invitation {
+  padding: clamp(4px, 2vh, 20px) 0 9px;
 }
-.spot {
-  flex: 1;
-  justify-content: flex-start;
-  text-align: left;
+.invitation h2 {
+  font-size: clamp(22px, 3.5vh, 30px);
+  letter-spacing: -0.7px;
+}
+.lead {
+  margin: 8px auto 10px;
+  max-width: 31ch;
+  color: #d3dfeb;
+  font-size: 17px;
+  white-space: pre-wrap;
+}
+.cue {
+  color: var(--mint);
+  font-size: 15px;
+  font-weight: 600;
+}
+.night-edit {
+  font-size: 13px;
+  font-weight: 500;
   color: var(--muted);
 }
 .calendar {
@@ -442,15 +478,18 @@ footer {
   padding-top: 10px;
   border-top: 1px solid #27394a;
 }
+footer:has(> strong) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
 footer strong {
-  display: block;
-  padding: 2px 0 10px;
+  grid-column: 1/-1;
+  font-size: 21px;
 }
 footer button {
-  min-height: 49px;
-}
-footer button + button {
-  margin-top: 8px;
+  min-height: 50px;
+  font-size: 18px;
 }
 #view.done {
   background: #030507;
@@ -519,10 +558,6 @@ footer button + button {
     width: 13px;
     height: 13px;
   }
-  .launch button {
-    font-size: 15px;
-    gap: 5px;
-  }
   .calendar {
     padding: 6px;
   }
@@ -555,8 +590,21 @@ footer button + button {
   footer button {
     min-height: 44px;
   }
+  footer:has(> strong) {
+    gap: 7px;
+  }
   footer strong {
-    padding-bottom: 6px;
+    font-size: 18px;
+  }
+  .invitation {
+    padding: 0;
+  }
+  .invitation h2 {
+    font-size: 21px;
+  }
+  .invitation .lead {
+    margin: 4px auto;
+    line-height: 1.3;
   }
   .lead {
     font-size: 15px;
@@ -566,20 +614,16 @@ footer button + button {
   }
 }
 @media (max-height: 440px) {
-  footer {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
+  footer:has(> strong) {
+    grid-template-columns: 2fr 1fr 1fr;
+    align-items: center;
   }
   footer strong {
-    grid-column: 1/-1;
-  }
-  footer button + button {
-    margin: 0;
+    grid-column: 1;
+    font-size: 15px;
   }
   footer button {
-    padding: 5px;
-    font-size: 14px;
+    padding: 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -596,48 +640,6 @@ footer button + button {
     justify-content: center;
   }
 }
-.spot {
-  margin-top: 6px;
-  border: 1px solid var(--stroke);
-  background: #142333;
-  justify-content: space-between;
-}
-.spot::after {
-  content: "Edit";
-  color: var(--mint);
-  font-size: 14px;
-}
-.spot-text {
-  display: grid;
-  gap: 4px;
-  text-align: left;
-  color: var(--ink);
-  font-size: 15px;
-}
-.spot-text small {
-  color: var(--muted);
-  font-size: 10px;
-  letter-spacing: 1.4px;
-}
-.night-edit {
-  margin-top: 0;
-  font-weight: 500;
-}
-.location {
-  color: var(--mint);
-  font-weight: 600;
-}
-@media (max-height: 720px) {
-  .spot {
-    padding: 5px 10px;
-    margin-top: 0;
-    font-size: 13px;
-  }
-  .spot-text small {
-    display: none;
-  }
-}
-/* Keep the two launch buttons visible after check-in or restore. */
 #home:not([hidden]) ~ #notice {
   top: auto;
   bottom: 5px;

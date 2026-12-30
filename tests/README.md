@@ -11,7 +11,7 @@ Set BROWSER_EXECUTABLE to a local engine executable if needed. Each suite uses a
 
 ## Review before publishing
 
-- Check the signed-in dashboard and the two launch buttons on an iPhone. Set a separate test passphrase. Confirm that a fresh page requires unlocking and that Pause opens the calendar directly after unlock.
+- Check the signed-in dashboard and the two launch buttons on an iPhone. Set a separate test passphrase. Confirm that a fresh page requires unlocking and that Take a breath opens the calendar directly after unlock.
 - Check the Photos and Files pickers, portrait and landscape controls, VoiceOver labels, silent mode, backgrounding, a full six-minute recording and a longer recording. Verify playback stops on exit and that Files can save and restore a backup.
 - Try a small fictional calendar before any personal import. Check that an unrecorded date breaks a streak, old dashboard records survive and a screen confirmation never edits the calendar.
 - Verify the deployed host and third-party scripts again if hosting or the dashboard changes. Keep the panel sandboxed without allow-same-origin. The dashboard can see the current plan checkbox and encrypted storage, but receives no file names, selected moods, passphrase, calendar or confirmation history. A compromised host could replace the interface. Use a trusted device and keep the passphrase and originals safe.

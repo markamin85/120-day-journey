@@ -13,7 +13,7 @@ function library() {
       btn("Write or paste", () => editItem(draft()), ""),
     ),
     space,
-    hint("Only enabled items can appear in Pause. Select an item to preview, edit or remove it."),
+    hint("Only enabled items can appear in Take a breath. Select an item to preview, edit or remove it."),
   );
   const items = [...data.items].sort((a, b) => Number(b.favorite) - Number(a.favorite));
   if (!items.length)

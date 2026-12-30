@@ -78,7 +78,7 @@ export const initializeApp=()=>({}), getFirestore=()=>({}), doc=(...args)=>args,
  getDoc=async()=>({exists:()=>true,data:()=>window.legacy}),
  setDoc=async(ref,data,options)=>{window.saves.push({data,options});},
  onSnapshot=(ref,cb)=>{queueMicrotask(()=>cb({exists:()=>true,data:()=>({startDate:'2001-01-01'}),metadata:{fromCache:false},forEach:()=>{}}));return ()=>{};},
- getAuth=()=>({currentUser:{uid:'fictional',email:'demo@example.invalid'}}), GoogleAuthProvider=class {}, signInWithPopup=async()=>{},
+ getAuth=()=>({currentUser:{uid:'fictional',displayName:'Alex Example',email:'demo@example.invalid'}}), GoogleAuthProvider=class {}, signInWithPopup=async()=>{},
  onAuthStateChanged=(auth,cb)=>queueMicrotask(()=>cb(auth.currentUser));
 """
 ctx = browser.new_context(
@@ -147,6 +147,8 @@ f = page.frame_locator("#privateTools iframe")
 
 
 def b(t):
+    if t == "Take a breath":
+        return page.get_by_role("button", name=t, exact=True)
     return f.get_by_role("button", name=t, exact=True)
 
 
@@ -168,6 +170,8 @@ def body():
 
 def wait(t):
     expect(b(t)).to_be_visible(timeout=13000)
+    if t == "Take a breath":
+        expect(page.locator("html")).not_to_have_class("private-open")
 
 
 def fillpass(name="Passphrase"):
@@ -195,11 +199,11 @@ def back():
 
 def close():
     hit("Close")
-    wait("Pause")
+    wait("Take a breath")
 
 
-yes = "Yes, I’m putting them away now."
-no = "No, I’m still struggling."
+yes = "Yes"
+no = "No"
 
 
 def loadcalendar(file="fictional.json"):
@@ -250,7 +254,7 @@ def shared():
     stats([0, 0, 0, 0])
     close()
     assert before == stored()
-    hit("Pause")
+    hit("Take a breath")
     hit(no)
     expect(t("Stand up.")).to_be_visible()
     hit(no)
@@ -264,7 +268,7 @@ def shared():
     hit("Save as sober")
     stats([29, 28, 28, 0])
     close()
-    hit("Pause")
+    hit("Take a breath")
     stats([29, 28, 28, 0])
     hit("Expand calendar")
     stats([29, 28, 28, 0])
@@ -272,14 +276,14 @@ def shared():
     hit("Clear date")
     hit("Confirm removal")
     stats([28, 12, 15, 0])
-    hit("Return to Pause")
+    hit("Return to Take a breath")
     stats([28, 12, 15, 0])
     close()
     valid()
     page.reload()
     unlock()
     wait("Lock private tools")
-    hit("Pause")
+    hit("Take a breath")
     stats([28, 12, 15, 0])
     close()
     before = stored()
@@ -304,13 +308,13 @@ def shared():
     hit("Confirm import")
     stats([27, 12, 15, 0])
     close()
-    hit("Pause")
+    hit("Take a breath")
     hit(no)
     hit("Skip")
     expect(f.locator(".reading")).to_contain_text("<b>text</b>")
     assert not f.locator(".reading b").count()
     hit("Calendar")
-    hit("Return to Pause")
+    hit("Return to Take a breath")
     expect(f.locator(".reading")).to_contain_text("<b>text</b>")
     hit(no)
     expect(t("Stand up.")).to_be_visible()
@@ -324,13 +328,13 @@ def shared():
 def nights():
     setup()
     todaycheck()
-    hit("Pause")
+    hit("Take a breath")
     clock("2001-02-01T01:00:00-05:00")
     hit(yes)
     expect(t("Lock your phone now.")).to_be_visible()
     close()
     expect(page.locator("#screensCar")).to_be_checked()
-    hit("Pause")
+    hit("Take a breath")
     hit(yes)
     close()
     hit("Nights")
@@ -339,7 +343,7 @@ def nights():
     close()
     page.reload()
     unlock()
-    wait("Pause")
+    wait("Take a breath")
     hit("My Calendar")
     stats([0, 0, 0, 0])
     close()
@@ -348,10 +352,10 @@ def nights():
     unlock()
     wait("Later")
     hit("Later")
-    wait("Pause")
+    wait("Take a breath")
     page.reload()
     unlock()
-    wait("Pause")
+    wait("Take a breath")
     hit("Nights")
     hit("2001-01-31 · unknown")
     fld("Stayed out of bed").select_option("yes")
@@ -377,14 +381,14 @@ def nights():
     expect(page.locator("#screensCar")).not_to_be_checked()
     page.locator("#screensCar").click()
     expect(page.locator("#screensCar")).to_be_checked()
-    hit("Pause")
+    hit("Take a breath")
     hit(yes)
     close()
     clock("2001-02-02T08:00:00-05:00")
     page.reload()
     unlock()
     hit("Yes")
-    wait("Pause")
+    wait("Take a breath")
     hit("Nights")
     expect(t("2 points")).to_be_visible()
     close()
@@ -419,7 +423,7 @@ def libraryflow():
         hit("Save item")
         wait("Import")
         close()
-    hit("Pause")
+    hit("Take a breath")
     hit(no)
     hit("Lonely")
     texts = []
@@ -447,7 +451,7 @@ def libraryflow():
     fillpass("Backup passphrase")
     hit("Review backup")
     hit("Replace my private data")
-    wait("Pause")
+    wait("Take a breath")
     hit("Library")
     expect(f.locator(".list-item")).to_have_count(4)
     f.locator(".list-item").first.click()
@@ -505,7 +509,7 @@ def files():
     hit("Save item")
     wait("Import")
     close()
-    hit("Pause")
+    hit("Take a breath")
     hit(no)
     hit("Bored")
     wait("Play")
@@ -519,7 +523,7 @@ def files():
     assert frame.evaluate("priorVideo.paused && !priorVideo.hasAttribute('src')")
     hit(yes)
     close()
-    hit("Pause")
+    hit("Take a breath")
     hit(no)
     hit("Bored")
     hit("Play")
@@ -548,7 +552,7 @@ def quota():
     page.evaluate(
         "window.original=IDBObjectStore.prototype.put; IDBObjectStore.prototype.put=function(){this.transaction.abort()};true"
     )
-    hit("Pause")
+    hit("Take a breath")
     hit(yes)
     wait("Retry")
     page.evaluate("IDBObjectStore.prototype.put=window.original;true")
@@ -567,7 +571,14 @@ def extra():
     assert not page.evaluate(
         "document.querySelector('iframe').sandbox.contains('allow-same-origin')"
     )
-    hit("Pause")
+    for w, h in [(320, 568), (390, 844), (1250, 900)]:
+        page.set_viewport_size({"width": w, "height": h})
+        toolbar = f.locator("nav")
+        assert toolbar.evaluate("e=>e.scrollWidth<=e.clientWidth")
+        box = b("My Calendar").bounding_box()
+        assert box["x"] + box["width"] > w - 45 and box["y"] < 24
+        assert b("Take a breath").bounding_box()["y"] > box["y"] + box["height"]
+    hit("Take a breath")
     for w, h in [(320, 568), (375, 667), (390, 844), (844, 390)]:
         page.set_viewport_size({"width": w, "height": h})
         expect(b(yes)).to_be_in_viewport(ratio=1)
@@ -575,23 +586,40 @@ def extra():
         assert f.locator("body").evaluate("e=>e.scrollWidth<=e.clientWidth")
     print("PASS compact and landscape")
     page.set_viewport_size({"width": 390, "height": 844})
-    hit("Edit charging spot and night")
-    fld("Charging spot").fill("Hallway charger")
+    expect(t("Alex, take control.")).to_be_visible()
+    expect(t("Look at the calendar.")).to_be_visible()
+    expect(t("Screens away?")).to_be_visible()
+    assert "charging spot" not in body().lower()
+    hit("Edit night date")
+    expect(fld("Night beginning")).to_have_value("2001-01-31")
     hit("Save")
-    wait("Edit charging spot and night")
+    wait("Edit night date")
     hit(yes)
     expect(page.locator("#screensCar")).to_be_checked()
     clock("2001-02-01T08:20:00-05:00")
     page.frames[-1].evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     hit("No")
-    wait("Pause")
+    wait("Take a breath")
     hit("Nights")
     wait("2001-01-31 · no")
     close()
     print("PASS overnight wake, no confirmation and no automatic credit")
+    hit("Privacy")
+    fld("First name").fill("Pat")
+    fld("Message above the calendar").fill("Sample private reminder <b>text</b>.")
+    hit("Save reminder")
+    expect(t("Reminder saved.")).to_be_visible()
+    close()
+    assert all(not visible for _,visible in stored())
     page.reload()
     unlock()
-    wait("Pause")
+    wait("Take a breath")
+    hit("Take a breath")
+    expect(t("Pat, take control.")).to_be_visible()
+    expect(t("Sample private reminder <b>text</b>.")).to_be_visible()
+    assert not f.locator(".lead b").count()
+    close()
+    print("PASS private name and reminder after reload")
     hit("Import")
     (fixtures / "sample.txt").write_bytes(b"Fictional\r\n <img src=fake>")
     fld("Files, voice memos or plain text").set_input_files(fixtures / "sample.txt")
@@ -611,7 +639,7 @@ def extra():
     hit("Save item")
     wait("Import")
     close()
-    hit("Pause")
+    hit("Take a breath")
     hit(no)
     hit("Bored")
     hit("Play")
@@ -636,8 +664,8 @@ def extra():
     fillpass("Backup passphrase")
     hit("Review backup")
     hit("Replace my private data")
-    wait("Pause")
-    hit("Pause")
+    wait("Take a breath")
+    hit("Take a breath")
     hit(no)
     hit("Bored")
     hit("Play")

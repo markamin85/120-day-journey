@@ -1,6 +1,7 @@
 // This is the only code in the dashboard context. The isolated panel owns
 // the key, plaintext and file pickers. IndexedDB holds sealed blobs only.
 const host = document.getElementById("privateTools");
+const breath = document.getElementById("takeBreath");
 const screen = document.getElementById("screensCar");
 let panel,
   db,
@@ -106,13 +107,15 @@ export function mountPanel(user, refresh, legacyValue) {
   expand(false);
   db?.then((conn) => conn.close()).catch(() => {});
   db = null;
+  breath.disabled = true;
+  breath.onclick = null;
   host.replaceChildren();
   screen.disabled = true;
   known = undefined;
   screen.onchange = null;
 
   panel = document.createElement("iframe");
-  panel.title = "Pause, My Calendar and private library";
+  panel.title = "Dashboard tools and My Calendar";
   panel.setAttribute("sandbox", "allow-scripts allow-downloads");
   panel.setAttribute("allow", "camera 'none'; microphone 'none'; geolocation 'none'; autoplay 'none'");
   panel.referrerPolicy = "no-referrer";
@@ -140,7 +143,8 @@ export function mountPanel(user, refresh, legacyValue) {
       try {
         let result;
         if (command === "layout") {
-          host.style.setProperty("--panel-height", Math.ceil(Math.min(360, arg.height)) + "px");
+          if (!arg.open)
+            host.style.setProperty("--panel-height", Math.ceil(Math.min(360, arg.height)) + "px");
           if (arg.open !== active) expand(arg.open);
         } else if (command === "check") {
           // A visual mirror only. Never dispatch a cloud checklist event.
@@ -148,6 +152,9 @@ export function mountPanel(user, refresh, legacyValue) {
           screen.disabled = !arg.unlocked;
           screen.checked = known ?? legacyValue();
           refresh();
+        } else if (command === "firstName") {
+          const first = user?.displayName?.trim().split(/\s+/)[0];
+          result = first && !first.includes("@") ? first.slice(0, 40) : "";
         } else if (command === "space") {
           const estimate = await navigator.storage?.estimate?.();
           result =
@@ -165,6 +172,10 @@ export function mountPanel(user, refresh, legacyValue) {
       }
     };
     panel.contentWindow.postMessage({ type: "pause-port", signedIn: Boolean(user) }, "*", [pipe.port2]);
+    breath.disabled = false;
+    breath.onclick = () => {
+      if (!active && token === generation) send({ start: true });
+    };
     screen.onchange = () => {
       const checked = screen.checked;
       screen.checked = known ?? legacyValue();
