@@ -52,6 +52,8 @@
     60 Day Journey
   </h1>
 
+<div id="privateTools"></div>
+
 <div class="auth-section">
 
   <button id="signInButton">
@@ -251,8 +253,9 @@
     <h3>Night Shutdown</h3>
 
     <label>
-      <input type="checkbox" id="screensCar">
-      Screens locked in car
+      <input type="checkbox" id="screensCar" disabled>
+      Screens away for the night
+      <small class="private-note">Private on this device. Unlock above to mark your plan, then confirm in the morning.</small>
     </label>
 
     <label>
@@ -363,7 +366,7 @@
 
   <!-- Chart explanation -->
   <div class="consistency-note">
-    Each point represents your daily checklist completion.
+    Saved scores exclude new private screen choices. Older scores are unchanged.
     Today's percentage may change throughout the day.
   </div>
 
