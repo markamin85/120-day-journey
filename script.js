@@ -1,3 +1,4 @@
+import { mountPanel, localCheckbox, panelOpen } from "./pause/bridge.js";
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 
@@ -274,6 +275,25 @@ function getTodayKey() {
 }
 
 const todayKey = getTodayKey();
+let legacyScreen = null;
+onAuthStateChanged(auth, user => {
+  legacyScreen = null;
+  document.getElementById("screensCar").checked = false;
+  mountPanel(user, updateDailyProgress, () => legacyScreen === true);
+  updateDailyProgress();
+});
+
+// Old cloud logs retain their original checkbox. New screen choices
+// contribute only to the device's progress bar, never to saved scores.
+function cloudScore() {
+  const checklist = {};
+  for (const id of checklistItems) {
+    if (id !== "screensCar") checklist[id] = document.getElementById(id).checked;
+  }
+  const completed = Object.values(checklist).filter(Boolean).length + Number(legacyScreen === true);
+  const total = Object.keys(checklist).length + Number(legacyScreen !== null);
+  return {checklist, completed, total, percentage: completed / total * 100};
+}
 
 // -------------------------
 // SAVE TODAY'S CHECKLIST
@@ -293,23 +313,6 @@ async function saveTodayChecklist() {
     return;
   }
 
-  const checklistData = {};
-  let completed = 0;
-
-  checklistItems.forEach((itemId) => {
-    const checked =
-      document.getElementById(itemId).checked;
-
-    checklistData[itemId] = checked;
-
-    if (checked) {
-      completed++;
-    }
-  });
-
-  const total = checklistItems.length;
-  const dailyPercent = (completed / total) * 100;
-
   const logReference = doc(
     db,
     "users",
@@ -322,10 +325,7 @@ async function saveTodayChecklist() {
     logReference,
     {
       date: todayKey,
-      checklist: checklistData,
-      completed: completed,
-      total: total,
-      percentage: dailyPercent,
+      ...cloudScore(),
       updatedAt: serverTimestamp()
     },
     {
@@ -355,21 +355,26 @@ async function loadTodayChecklist() {
 
   const snapshot = await getDoc(logReference);
 
+  if (auth.currentUser?.uid !== user.uid) return;
   if (snapshot.exists()) {
     const data = snapshot.data();
+    if (typeof data.checklist?.screensCar === "boolean") legacyScreen = data.checklist.screensCar;
 
     if (data.checklist) {
       checklistItems.forEach((itemId) => {
+        if (itemId === "screensCar") return;
         document.getElementById(itemId).checked =
           data.checklist[itemId] || false;
       });
     }
   } else {
     checklistItems.forEach((itemId) => {
+      if (itemId === "screensCar") return;
       document.getElementById(itemId).checked = false;
     });
   }
 
+  document.getElementById("screensCar").checked = localCheckbox(legacyScreen === true);
   updateDailyProgress();
 }
 
@@ -378,6 +383,7 @@ async function loadTodayChecklist() {
 // -------------------------
 
 checklistItems.forEach((itemId) => {
+  if (itemId === "screensCar") return;
   const checkbox = document.getElementById(itemId);
 
   checkbox.addEventListener("change", async () => {
@@ -1065,21 +1071,13 @@ function previewConsistencyToday() {
     return null;
   }
 
-  const completed = checklistItems.reduce(
-    (count, id) =>
-      count +
-      (document.getElementById(id).checked ? 1 : 0),
-    0
-  );
-
   const editId = ++consistencyEditId;
 
   consistencyPreview = {
     editId: editId,
     userId: user.uid,
     key: getStreakTodayKey(),
-    percentage:
-      (completed / checklistItems.length) * 100
+    percentage: cloudScore().percentage
   };
 
   renderConsistencyChart();
@@ -1302,6 +1300,7 @@ onAuthStateChanged(auth, (user) => {
 // Firebase document.
 
 function reloadIfNewDay() {
+  if (panelOpen()) return;
   if (getStreakTodayKey() !== todayKey) {
     window.location.reload();
   }

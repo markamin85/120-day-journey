@@ -25,6 +25,8 @@
 
 <body>
 
+  <div id="privateTools"></div>
+
 
   <!-- =========================
        BIBLE VERSE
@@ -51,6 +53,14 @@
   <h1>
     60 Day Journey
   </h1>
+
+  <button id="takeBreath" type="button" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" aria-hidden="true">
+      <path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/>
+    </svg>
+    Take a breath
+  </button>
 
 <div class="auth-section">
 
@@ -251,8 +261,9 @@
     <h3>Night Shutdown</h3>
 
     <label>
-      <input type="checkbox" id="screensCar">
-      Screens locked in car
+      <input type="checkbox" id="screensCar" disabled>
+      Screens away for the night
+      <small class="private-note">Private on this device. Unlock above to mark your plan, then confirm in the morning.</small>
     </label>
 
     <label>
@@ -363,7 +374,7 @@
 
   <!-- Chart explanation -->
   <div class="consistency-note">
-    Each point represents your daily checklist completion.
+    Saved scores exclude new private screen choices. Older scores are unchanged.
     Today's percentage may change throughout the day.
   </div>
 
