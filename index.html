@@ -17,7 +17,7 @@
   <!-- Connect this page to style.css -->
   <link
     rel="stylesheet"
-    href="style.css"
+    href="style.css?v=mobile2"
   >
 
 </head>
@@ -25,7 +25,12 @@
 
 <body>
 
-  <div id="privateTools"></div>
+  <div id="privateTools">
+    <div id="toolsStatus" role="status">
+      <span>Loading tools…</span>
+      <button type="button" id="retryTools" hidden>Reload</button>
+    </div>
+  </div>
 
 
   <!-- =========================
@@ -54,13 +59,20 @@
     60 Day Journey
   </h1>
 
-  <button id="takeBreath" type="button" disabled>
+  <button id="takeBreath" type="button">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
       stroke-linecap="round" aria-hidden="true">
       <path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/>
     </svg>
     Take a breath
   </button>
+
+  <section id="toolsHelp" hidden aria-live="polite">
+    <strong>Take three slow breaths.</strong>
+    <p>Leave your phone outside the bedroom. Keep urgent calls within earshot.</p>
+    <p>The private tools haven’t opened yet. No night saved.</p>
+    <button id="hideToolsHelp" type="button">Close</button>
+  </section>
 
 <div class="auth-section">
 
@@ -390,11 +402,30 @@
   <!-- Connect this page to script.js -->
 
 
+<!-- Keep a useful response even when a dependency fails to load. -->
+<script>
+  (() => {
+    const status = document.getElementById("toolsStatus");
+    const retry = document.getElementById("retryTools");
+    const help = document.getElementById("toolsHelp");
+    document.getElementById("takeBreath").onclick = () => { help.hidden = false; };
+    document.getElementById("hideToolsHelp").onclick = () => { help.hidden = true; };
+    retry.onclick = () => location.reload();
+    setTimeout(() => {
+      if (!status.hidden && retry.hidden) {
+        status.firstElementChild.textContent = "Tools didn’t load.";
+        retry.hidden = false;
+      }
+    }, 9000);
+  })();
+</script>
+<script type="module" async src="pause/bridge.js?v=mobile2"></script>
+
 <!-- Chart.js library -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"></script>
 
 <!-- Existing website JavaScript -->
-<script type="module" src="script.js"></script>
+<script type="module" src="script.js?v=mobile2"></script>
 
 
 </body>
