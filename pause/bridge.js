@@ -3,8 +3,16 @@
 const host = document.getElementById("privateTools");
 const breath = document.getElementById("takeBreath");
 const screen = document.getElementById("screensCar");
+const status = document.getElementById("toolsStatus");
+const retry = document.getElementById("retryTools");
+const help = document.getElementById("toolsHelp");
 let panel,
-  db,
+  waitingForAuth,
+  loadTimer,
+  tapTimer,
+  previousListener,
+  closeStore,
+  currentPort,
   generation = 0,
   active = false,
   savedFocus,
@@ -102,14 +110,55 @@ function expand(open) {
   }
   if (!open && savedFocus?.isConnected) savedFocus.focus({ preventScroll: true });
 }
+// Load the isolated UI independently of the remote auth and chart modules.
+// The first auth result can arrive before or after the frame is ready.
 export function mountPanel(user, refresh, legacyValue) {
+  if (waitingForAuth) {
+    waitingForAuth(user, refresh, legacyValue);
+    return;
+  }
+  createPanel(user, refresh, legacyValue);
+}
+function createPanel(user, refresh, legacyValue) {
   const token = ++generation;
   expand(false);
-  db?.then((conn) => conn.close()).catch(() => {});
-  db = null;
-  breath.disabled = true;
-  breath.onclick = null;
-  host.replaceChildren();
+  clearTimeout(loadTimer);
+  clearTimeout(tapTimer);
+  if (previousListener) window.removeEventListener("message", previousListener);
+  currentPort?.close();
+  closeStore?.();
+  panel?.remove();
+  let db,
+    channel,
+    ready = false,
+    requested = false;
+  function failed(message) {
+    status.firstElementChild.textContent = message;
+    retry.hidden = false;
+    status.hidden = false;
+  }
+  status.firstElementChild.textContent = "Loading tools…";
+  status.hidden = false;
+  retry.hidden = true;
+  loadTimer = setTimeout(() => failed("Private tools didn’t load."), 8000);
+  breath.onclick = () => {
+    if (active) return;
+    if (!ready) {
+      requested = true;
+      help.hidden = false;
+      return;
+    }
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => {
+      help.hidden = false;
+      failed("Tools didn’t respond.");
+    }, 2500);
+    send({ start: true });
+  };
+  document.getElementById("hideToolsHelp").onclick = () => {
+    requested = false;
+    help.hidden = true;
+  };
   screen.disabled = true;
   known = undefined;
   screen.onchange = null;
@@ -119,34 +168,77 @@ export function mountPanel(user, refresh, legacyValue) {
   panel.setAttribute("sandbox", "allow-scripts allow-downloads");
   panel.setAttribute("allow", "camera 'none'; microphone 'none'; geolocation 'none'; autoplay 'none'");
   panel.referrerPolicy = "no-referrer";
-  panel.src = "./pause/index.html";
-  let channel;
+  panel.src = "./pause/index.html?v=mobile2";
   const send = (message) => channel?.postMessage(message);
-  const name = user && "journey-private-v1-" + user.uid;
-  if (user) {
-    db = openDB(name);
-    db.catch(() => {});
+  const authState = () => (user === undefined ? null : Boolean(user));
+  if (user === undefined) {
+    waitingForAuth = (account, update, legacy) => {
+      waitingForAuth = null;
+      user = account;
+      refresh = update;
+      legacyValue = legacy;
+      send({ signedIn: authState() });
+    };
+  }
+  closeStore = () => db?.then((conn) => conn.close()).catch(() => {});
+  function connect() {
+    if (!db) db = openDB("journey-private-v1-" + user.uid);
+    return db;
+  }
+  // Bound only the initial read. A write must never be retried on a timeout.
+  async function loadHead() {
+    const connection = connect();
+    let timer;
+    try {
+      return await Promise.race([
+        connection.then((database) => transaction(database, "head")),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject({ name: "Blocked" }), 5000);
+        }),
+      ]);
+    } catch (err) {
+      if (db === connection) {
+        db = null;
+        connection.then((conn) => conn.close()).catch(() => {});
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
   function receive(event) {
-    if (
-      token !== generation ||
-      event.source !== panel.contentWindow ||
-      event.origin !== "null" ||
-      event.data !== "pause-ready"
-    )
+    if (token !== generation || event.source !== panel.contentWindow || event.origin !== "null") return;
+    if (event.data === "pause-error") {
+      clearTimeout(loadTimer);
+      failed("A private tool failed to load.");
       return;
+    }
+    if (event.data !== "pause-ready") return;
     window.removeEventListener("message", receive);
     const pipe = new MessageChannel();
-    channel = pipe.port1;
+    currentPort = channel = pipe.port1;
     channel.onmessage = async ({ data: { id, command, arg } }) => {
       if (token !== generation) return;
       try {
         let result;
         if (command === "layout") {
+          if (!ready) {
+            ready = true;
+            clearTimeout(loadTimer);
+            status.hidden = true;
+            if (requested) breath.click();
+          }
+          if (arg.open) {
+            clearTimeout(tapTimer);
+            help.hidden = true;
+            status.hidden = true;
+          }
           if (!arg.open)
             host.style.setProperty("--panel-height", Math.ceil(Math.min(360, arg.height)) + "px");
           if (arg.open !== active) expand(arg.open);
-        } else if (command === "check") {
+        } else if (command === "reload" && user === undefined && active) {
+          location.reload();
+        } else if (user && command === "check") {
           // A visual mirror only. Never dispatch a cloud checklist event.
           known = arg.value;
           screen.disabled = !arg.unlocked;
@@ -163,28 +255,29 @@ export function mountPanel(user, refresh, legacyValue) {
               : null;
         } else if (command === "persist") {
           result = (await navigator.storage?.persist?.()) || false;
-        } else if (user && ["head", "save", "erase", "restore", "get", "all"].includes(command)) {
-          result = await transaction(await db, command, arg);
+        } else if (user && command === "head") {
+          result = await loadHead();
+        } else if (user && ["save", "erase", "restore", "get", "all"].includes(command)) {
+          result = await transaction(await connect(), command, arg);
         } else throw new Error();
         if (token === generation && id) send({ id, result });
       } catch (err) {
         if (id) send({ id, error: errors.has(err?.name) ? err.name : "Unavailable" });
       }
     };
-    panel.contentWindow.postMessage({ type: "pause-port", signedIn: Boolean(user) }, "*", [pipe.port2]);
-    breath.disabled = false;
-    breath.onclick = () => {
-      if (!active && token === generation) send({ start: true });
-    };
+    panel.contentWindow.postMessage({ type: "pause-port", signedIn: authState() }, "*", [pipe.port2]);
     screen.onchange = () => {
       const checked = screen.checked;
       screen.checked = known ?? legacyValue();
       if (!screen.disabled) send({ toggle: checked });
     };
   }
+  previousListener = receive;
   window.addEventListener("message", receive);
   host.append(panel);
 }
 export function localCheckbox(legacy) {
   return known ?? legacy;
 }
+
+createPanel();

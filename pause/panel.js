@@ -38,7 +38,7 @@ const moods = [
 ];
 const errors = {
   QuotaExceededError: "Not enough storage. Free space or choose a smaller file, then retry.",
-  Blocked: "Close other dashboard tabs, then try again.",
+  Blocked: "Storage didn’t respond. Close other dashboard tabs, then retry here. Keep your site data.",
   Conflict: "Another tab changed your records. Lock and unlock again to refresh.",
   Unavailable: "Local storage is unavailable. Check your browser settings and try again.",
 };
@@ -221,6 +221,7 @@ function drawHome() {
   }
   if (signedIn) {
     if (key) tool("Lock private tools", "unlocked", lock, "", "Lock");
+    else if (head === undefined) tool("Open private tools", "lock", () => enter("home"), "", "Open");
     else
       tool(
         head ? "Unlock private tools" : "Set up private tools",
@@ -249,33 +250,43 @@ function lock() {
   closePanel();
 }
 async function enter(target) {
+  const title = target === "pause" ? "Take a breath" : "Private tools";
   if (!signedIn) {
-    if (target === "pause") {
-      screen("pause", "Take a breath");
-      main.append(
-        heading("Take a moment."),
-        hint(
-          "Sign in on the dashboard for your private calendar. You can still put your phone down now.",
-        ),
-      );
-      offlineActions();
-    } else notice("Sign in with Google below to use private tools.");
+    const pending = signedIn === null;
+    afterUnlock = target;
+    screen(pending ? "waiting" : "guest", title);
+    main.append(
+      heading(target === "pause" ? "Take a moment." : "Your private tools"),
+      hint(
+        pending
+          ? "Waiting for sign-in. If this continues, check your connection and reload the dashboard."
+          : "Sign in with Google on the dashboard to use your private calendar and library.",
+      ),
+      btn("Back to dashboard", closePanel, "wide"),
+    );
+    if (pending) main.append(btn("Reload dashboard", () => send("reload"), "wide"));
+    if (target === "pause") offlineActions();
     return;
   }
   if (!key) {
     afterUnlock = target;
+    screen("setup", title);
+    const token = showing;
+    main.append(hint("Opening private storage…"));
+    if (target === "pause") offlineActions();
     try {
-      head = await rpc("head");
+      const current = await rpc("head");
+      if (token !== showing) return;
+      head = current;
     } catch (err) {
-      if (target !== "pause") throw err;
-      screen("pause", "Take a breath");
-      main.append(
-        heading("Leave the phone outside the bedroom."),
-        hint(
-          "Private storage is unavailable. You can still put your phone away. Nothing will be saved.",
-        ),
+      if (token !== showing) return;
+      main.replaceChildren(
+        heading("Private storage unavailable"),
+        hint(err.message),
+        btn("Retry storage", () => enter(target), "primary wide"),
       );
-      offlineActions();
+      if (target === "pause")
+        main.append(hint("You can still put your phone down. Nothing will be saved."));
       return;
     }
     unlockView();
@@ -823,12 +834,34 @@ window.addEventListener("pageshow", onReturn);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && page !== "home") topbar.lastChild.click();
 });
-new ResizeObserver(layout).observe(home);
-window.addEventListener("message", async (event) => {
+if (window.ResizeObserver) new ResizeObserver(layout).observe(home);
+else window.addEventListener("resize", layout);
+async function accountReady(state) {
+  signedIn = state;
+  drawHome();
+  if (page === "waiting") {
+    await enter(afterUnlock);
+    return;
+  }
+  if (!signedIn) return;
+  try {
+    const current = await rpc("head");
+    if (head === undefined && !key && page === "home") {
+      head = current;
+      drawHome();
+    }
+  } catch (err) {
+    if (page === "home" && !key) showError(err);
+  }
+}
+window.addEventListener("message", (event) => {
   if (port || event.source !== parent || event.data?.type !== "pause-port" || !event.ports[0]) return;
   port = event.ports[0];
-  signedIn = event.data.signedIn;
   port.onmessage = ({ data: msg }) => {
+    if ("signedIn" in msg && signedIn === null) {
+      accountReady(msg.signedIn).catch(showError);
+      return;
+    }
     if (msg.start === true && page === "home") {
       enter("pause").catch(showError);
       return;
@@ -847,16 +880,23 @@ window.addEventListener("message", async (event) => {
     if (msg.error) task.reject(new Error(errors[msg.error] || errors.Unavailable));
     else task.resolve(msg.result);
   };
-  drawHome();
-  if (signedIn) {
-    try {
-      head = await rpc("head");
-      drawHome();
-    } catch (err) {
-      showError(err);
-    }
-  }
+  accountReady(event.data.signedIn).catch(showError);
 });
-if (window !== parent && window.origin === "null" && window.isSecureContext)
-  parent.postMessage("pause-ready", "*");
-else home.textContent = "Open private tools from the secure dashboard.";
+window.addEventListener("DOMContentLoaded", () => {
+  // Wait for all deferred scripts, including Calendar and Library, before
+  // publishing controls. The host also checks the source and opaque origin.
+  if (
+    window === parent ||
+    (window.origin !== undefined && window.origin !== "null") ||
+    !window.isSecureContext
+  ) {
+    home.textContent = "Open private tools from the secure dashboard.";
+    return;
+  }
+  const complete =
+    typeof fullCalendar === "function" &&
+    typeof library === "function" &&
+    typeof Vault !== "undefined" &&
+    document.querySelector('link[rel="stylesheet"]').sheet;
+  parent.postMessage(complete ? "pause-ready" : "pause-error", "*");
+});

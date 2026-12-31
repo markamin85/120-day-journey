@@ -17,7 +17,7 @@ fixtures = path / "fixtures"
 fixtures.mkdir()
 repo = Path(__file__).resolve().parents[1]
 suite = sys.argv[1] if len(sys.argv) > 1 else "all"
-suites = ["shared", "nights", "libraryflow", "files", "quota", "extra"]
+suites = ["shared", "nights", "libraryflow", "files", "quota", "extra", "phone"]
 if suite == "all":
     for name in suites:
         subprocess.run(
@@ -104,7 +104,7 @@ def route(r):
         return
     calls.append((url, r.request.method))
     if url.startswith(base):
-        dst = repo / (url[len(base) :] or "index.html")
+        dst = repo / (url[len(base) :].split("?")[0] or "index.html")
         if dst.is_file():
             r.fulfill(
                 path=dst,
@@ -244,6 +244,95 @@ def stored():
       let req=t.getAll();let all=await new Promise(r=>{req.onsuccess=()=>r(req.result)});
       db.close();return Promise.all(all.map(async x=>[x.rev||null,(await new Blob([x.body||x]).text()).includes("Sample")]))}"""
     )
+
+
+def phone():
+    # Exercise real touch input through the short toolbar and the expanded frame.
+    wait("Set up private tools")
+    for label in [
+        "Take a breath",
+        "My Calendar",
+        "Import",
+        "Library",
+        "Nights",
+        "Privacy",
+    ]:
+        b(label).tap()
+        expect(fld("Passphrase")).to_be_visible()
+        expect(page.locator("html")).to_have_class("private-open")
+        bounds = page.locator("#privateTools iframe").bounding_box()
+        assert bounds["width"] >= 389 and bounds["height"] >= 843, bounds
+        b("Close").tap()
+        wait("Take a breath")
+    setup()
+    loadcalendar()
+    hit("Confirm import")
+    stats([28, 12, 15, 0])
+    close()
+    before = stored()
+    print("PASS mobile toolbar and red button touch targets")
+
+    # A slow storage open used to leave the entire interface silently waiting.
+    page.add_init_script(
+        """if (window === window.top && !sessionStorage.getItem('tested')) {
+        sessionStorage.setItem('tested','yes');
+        const real = window.indexedDB;
+        Object.defineProperty(window, 'indexedDB', {configurable:true, value:{open(){return {}}}});
+        window.resumeStorage=()=>{Object.defineProperty(window,'indexedDB',{value:real})};
+    }"""
+    )
+    page.reload()
+    wait("Open private tools")
+    b("My Calendar").tap()
+    expect(t("Opening private storage…")).to_be_visible()
+    b("Close").tap()
+    wait("Take a breath")
+    b("Take a breath").tap()
+    expect(b("Yes")).to_be_visible()
+    expect(b("No")).to_be_visible()
+    wait("Retry storage")
+    page.evaluate("window.resumeStorage()")
+    b("Retry storage").tap()
+    fillpass()
+    b("Unlock").tap()
+    stats([28, 12, 15, 0])
+    close()
+    assert before == stored()
+    valid()
+    print("PASS storage stall, early exit, retry and unchanged encrypted calendar")
+
+    # No Google sign-in module. Never read a vault before the account is known.
+    google = "https://www.gstatic.com/firebasejs/**"
+    page.route(google, lambda route: route.abort())
+    page.reload()
+    wait("My Calendar")
+    b("My Calendar").tap()
+    wait("Reload dashboard")
+    b("Back to dashboard").tap()
+    wait("Take a breath")
+    b("Take a breath").tap()
+    b("No").tap()
+    expect(t("Stand up.")).to_be_visible()
+    b("Yes").tap()
+    expect(t("Lock your phone now.")).to_be_visible()
+    close()
+    assert before == stored()
+    page.unroute(google)
+    print("PASS blocked sign-in scripts leave red button and toolbar responsive")
+
+    # If a file is missing, show a recovery action outside the failed frame.
+    missing = "**/pause/calendar.js*"
+    page.route(missing, lambda route: route.abort())
+    page.reload()
+    expect(page.locator("#retryTools")).to_be_visible()
+    b("Take a breath").tap()
+    expect(page.locator("#toolsHelp")).to_be_visible()
+    page.unroute(missing)
+    page.locator("#retryTools").tap()
+    wait("Unlock private tools")
+    assert before == stored()
+    valid()
+    print("PASS partial panel load, safe fallback and reload")
 
 
 def shared():
@@ -610,7 +699,7 @@ def extra():
     hit("Save reminder")
     expect(t("Reminder saved.")).to_be_visible()
     close()
-    assert all(not visible for _,visible in stored())
+    assert all(not visible for _, visible in stored())
     page.reload()
     unlock()
     wait("Take a breath")

@@ -1,4 +1,4 @@
-import { mountPanel, localCheckbox, panelOpen } from "./pause/bridge.js";
+import { mountPanel, localCheckbox, panelOpen } from "./pause/bridge.js?v=mobile2";
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 
@@ -189,7 +189,9 @@ signInButton.addEventListener("click", async () => {
   try {
     await signInWithPopup(auth, provider);
   } catch (error) {
-    console.error("Sign-in error:", error);
+    userStatus.textContent = error.code === "auth/popup-blocked"
+      ? "Sign-in was blocked. Allow the sign-in pop-up for this site and try again."
+      : "Sign-in did not finish. Open the dashboard in a regular Safari or browser tab and try again.";
   }
 });
 
