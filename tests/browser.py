@@ -17,7 +17,16 @@ fixtures = path / "fixtures"
 fixtures.mkdir()
 repo = Path(__file__).resolve().parents[1]
 suite = sys.argv[1] if len(sys.argv) > 1 else "all"
-suites = ["shared", "nights", "libraryflow", "files", "quota", "extra", "phone"]
+suites = [
+    "shared",
+    "nights",
+    "libraryflow",
+    "files",
+    "quota",
+    "extra",
+    "phone",
+    "direct",
+]
 if suite == "all":
     for name in suites:
         subprocess.run(
@@ -99,7 +108,7 @@ calls = []
 
 def route(r):
     url = r.request.url
-    if url.startswith("blob:null/"):
+    if url.startswith(("blob:null/", "blob:https://dashboard.test/")):
         r.continue_()
         return
     calls.append((url, r.request.method))
@@ -320,19 +329,108 @@ def phone():
     page.unroute(google)
     print("PASS blocked sign-in scripts leave red button and toolbar responsive")
 
-    # If a file is missing, show a recovery action outside the failed frame.
+    # An unavailable embedded asset should enable same-tab navigation.
     missing = "**/pause/calendar.js*"
     page.route(missing, lambda route: route.abort())
     page.reload()
-    expect(page.locator("#retryTools")).to_be_visible()
-    b("Take a breath").tap()
-    expect(page.locator("#toolsHelp")).to_be_visible()
+    expect(page.locator("#directTools")).to_be_visible(timeout=8000)
     page.unroute(missing)
-    page.locator("#retryTools").tap()
-    wait("Unlock private tools")
+    page.locator("#directTools [data-target=calendar]").tap()
+    page.wait_for_url(base + "tools.html*")
+    expect(page.get_by_label("Passphrase", exact=True)).to_be_visible()
     assert before == stored()
     valid()
-    print("PASS partial panel load, safe fallback and reload")
+    print("PASS partial panel load, same-tab calendar and preserved data")
+
+
+def direct():
+    def tap(label):
+        page.get_by_role("button", name=label, exact=True).tap()
+
+    def unlock_page():
+        page.wait_for_url(base + "tools.html*")
+        page.get_by_label("Passphrase", exact=True).fill("an example only 123")
+        tap("Unlock")
+        assert (
+            page.evaluate("sessionStorage.getItem('journey-tools-launch-v1')") is None
+        )
+        assert page.locator("iframe").count() == 0
+
+    setup()
+    loadcalendar()
+    hit("Confirm import")
+    stats([28, 12, 15, 0])
+    close()
+    before = stored()
+
+    # Reproduce the original silent failure. No frame and no message port.
+    blocked = "**/pause/index.html*"
+    page.route(blocked, lambda r: r.abort())
+    page.reload()
+    row = page.locator("#directTools")
+    expect(row).to_be_visible(timeout=8000)
+    for w, h in [(320, 568), (390, 844)]:
+        page.set_viewport_size({"width": w, "height": h})
+        assert row.evaluate("e=>e.scrollWidth<=e.clientWidth")
+    start = len(calls)
+    tap("My Calendar")
+    unlock_page()
+    expect(page.locator(".metric b")).to_have_text(["28", "12", "15", "0"])
+    assert before == stored()
+    assert all(
+        url.startswith(base) and method == "GET" for url, method in calls[start:]
+    )
+    assert not any("fictional" in url for url, _ in calls)
+    page.locator('[aria-label^="2001-01-19,"]').tap()
+    tap("Save as sober")
+    expect(page.locator(".metric b")).to_have_text(["29", "28", "28", "0"])
+    tap("Close")
+    tap("Back to dashboard")
+    expect(row).to_be_visible()
+    print(
+        "PASS blocked frame, same encrypted calendar, no external requests and no credit for viewing"
+    )
+
+    tap("Take a breath")
+    unlock_page()
+    expect(page.get_by_text("Alex, take control.", exact=True)).to_be_visible()
+    expect(page.locator(".metric b")).to_have_text(["29", "28", "28", "0"])
+    tap("Expand calendar")
+    tap("Return to Take a breath")
+    tap("No")
+    tap("Skip")
+    tap("Yes")
+    expect(page.get_by_text("Lock your phone now.", exact=True)).to_be_visible()
+    tap("Close")
+    expect(page.locator("#planCheck")).to_be_checked()
+    tap("Nights")
+    expect(page.get_by_text("2001-01-31 · pending", exact=True)).to_be_visible()
+    tap("Close")
+    for action in ["Library", "Import", "Privacy"]:
+        tap(action)
+        expect(page.locator("#view")).to_be_visible()
+        if action == "Import":
+            tap("Back")
+        tap("Close")
+    tap("Back to dashboard")
+    expect(row).to_be_visible()
+    page.unroute(blocked)
+    page.goto(base)
+    unlock()
+    wait("Lock private tools")
+    expect(page.locator("#screensCar")).to_be_checked()
+    hit("My Calendar")
+    stats([29, 28, 28, 0])
+    close()
+    print("PASS full-page choices, navigation, pending plan and edits shared both ways")
+
+    # Direct navigation without a fresh launch must not select a store.
+    page.goto(base + "tools.html")
+    expect(page.locator("#opening p")).to_contain_text("Return to the dashboard")
+    expect(page.get_by_label("Passphrase", exact=True)).to_have_count(0)
+    assert "2001-01" not in page.locator("body").inner_text()
+    valid()
+    print("PASS consumed launch cannot be replayed")
 
 
 def shared():
