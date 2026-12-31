@@ -15,6 +15,7 @@ let port,
   data,
   persistent = false;
 let firstName = "";
+let directStore;
 let page = "home",
   returnTo = "home",
   session,
@@ -43,9 +44,22 @@ const errors = {
   Unavailable: "Local storage is unavailable. Check your browser settings and try again.",
 };
 function send(command, arg) {
+  if (directStore) {
+    if (command === "check") {
+      $("#plan").hidden = !arg.unlocked;
+      $("#planCheck").checked = Boolean(arg.value);
+    }
+    return;
+  }
   port.postMessage({ command, arg });
 }
 function rpc(command, arg) {
+  if (directStore) {
+    if (command === "firstName") return Promise.resolve(directStore.profile);
+    return directStore.request(command, arg).catch((error) => {
+      throw new Error(errors[error?.name] || errors.Unavailable);
+    });
+  }
   return new Promise((resolve, reject) => {
     const id = ++seq;
     requests.set(id, { resolve, reject });
@@ -134,6 +148,13 @@ function icon(name) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
   return svg;
+}
+function updatePlan(checked) {
+  const night = M.now().night;
+  return save((d) => {
+    if (checked) M.pending(d, night, M.now().today);
+    else d.nights[night] = { answer: "unknown", asked: true };
+  });
 }
 function mirror() {
   const n = data?.nights[M.now().night];
@@ -262,7 +283,7 @@ async function enter(target) {
           ? "Waiting for sign-in. If this continues, check your connection and reload the dashboard."
           : "Sign in with Google on the dashboard to use your private calendar and library.",
       ),
-      btn("Back to dashboard", closePanel, "wide"),
+      btn("Back to dashboard", directStore?.exit || closePanel, "wide"),
     );
     if (pending) main.append(btn("Reload dashboard", () => send("reload"), "wide"));
     if (target === "pause") offlineActions();
@@ -855,7 +876,14 @@ async function accountReady(state) {
   }
 }
 window.addEventListener("message", (event) => {
-  if (port || event.source !== parent || event.data?.type !== "pause-port" || !event.ports[0]) return;
+  if (
+    window === parent ||
+    port ||
+    event.source !== parent ||
+    event.data?.type !== "pause-port" ||
+    !event.ports[0]
+  )
+    return;
   port = event.ports[0];
   port.onmessage = ({ data: msg }) => {
     if ("signedIn" in msg && signedIn === null) {
@@ -867,11 +895,7 @@ window.addEventListener("message", (event) => {
       return;
     }
     if ("toggle" in msg && key) {
-      const night = M.now().night;
-      save((d) => {
-        if (msg.toggle) M.pending(d, night, M.now().today);
-        else d.nights[night] = { answer: "unknown", asked: true };
-      }).catch(showError);
+      updatePlan(msg.toggle).catch(showError);
       return;
     }
     const task = requests.get(msg.id);
@@ -883,13 +907,16 @@ window.addEventListener("message", (event) => {
   accountReady(event.data.signedIn).catch(showError);
 });
 window.addEventListener("DOMContentLoaded", () => {
+  if (document.body.classList.contains("direct")) return;
   // Wait for all deferred scripts, including Calendar and Library, before
   // publishing controls. The host also checks the source and opaque origin.
   if (
     window === parent ||
     (window.origin !== undefined && window.origin !== "null") ||
-    !window.isSecureContext
+    !window.isSecureContext ||
+    !window.crypto?.subtle
   ) {
+    if (window !== parent) parent.postMessage("pause-error", "*");
     home.textContent = "Open private tools from the secure dashboard.";
     return;
   }

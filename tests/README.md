@@ -17,3 +17,9 @@ Set BROWSER_EXECUTABLE to a local engine executable if needed. Each suite uses a
 - Verify the deployed host and third-party scripts again if hosting or the dashboard changes. Keep the panel sandboxed without allow-same-origin. The dashboard can see the current plan checkbox and encrypted storage, but receives no file names, selected moods, passphrase, calendar or confirmation history. A compromised host could replace the interface. Use a trusted device and keep the passphrase and originals safe.
 
 The private panel uses a separate IndexedDB store per signed-in account. A new day’s cloud score covers only the nine nonprivate tasks. Previously stored screen values are retained in old cloud totals. The on-device checklist also counts the current screen plan. A confirmation is a separate answer on the same night and earns at most one point. The night changes at 5 AM Eastern and can be corrected from Nights.
+
+## Full-page mode on mobile
+
+Use `?tools=full` on the dashboard to bypass the embedded panel. The same mode starts automatically if the frame fails to initialize. Test after blocking only the embedded document. Open Calendar, unlock, review a fictional date, return to the dashboard and use the red button. Check that the same date appears and that the unlocked private view cannot be restored by opening its URL directly.
+
+The normal dashboard still uses a sandbox. The alternate page runs in the same tab with local assets only, blocks network connections through its content security policy, and uses the original encrypted IndexedDB store. A one-time sessionStorage entry selects the signed-in account, profile first name and requested tool. It is consumed on arrival and rejected after one minute. It contains no credentials, passphrase, private entries or media. The passphrase is still required. The screen plan checkbox lives inside the unlocked tools in this mode.

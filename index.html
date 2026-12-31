@@ -17,7 +17,7 @@
   <!-- Connect this page to style.css -->
   <link
     rel="stylesheet"
-    href="style.css?v=mobile2"
+    href="style.css?v=mobile3"
   >
 
 </head>
@@ -26,6 +26,32 @@
 <body>
 
   <div id="privateTools">
+    <nav id="directTools" aria-label="Dashboard tools" hidden>
+      <button type="button" data-target="home" aria-label="Open private tools">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5ZM12 15v2"/></svg>
+        Open
+      </button>
+      <button type="button" data-target="import">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+        Import
+      </button>
+      <button type="button" data-target="library">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16M8 4v16M12 4v16M16 4l4 16"/></svg>
+        Library
+      </button>
+      <button type="button" data-target="nights">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM18 3v6M15 6h6"/></svg>
+        Nights
+      </button>
+      <button type="button" data-target="privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM9 11l2 2 4-4"/></svg>
+        Privacy
+      </button>
+      <button type="button" data-target="calendar" aria-label="My Calendar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h14q2 0 2 2v13q0 2-2 2H5q-2 0-2-2ZM3 9h18M8 2v4M16 2v4M8 13h1M13 13h1M8 17h1M13 17h1"/></svg>
+        Calendar
+      </button>
+    </nav>
     <div id="toolsStatus" role="status">
       <span>Loading tools…</span>
       <button type="button" id="retryTools" hidden>Reload</button>
@@ -419,13 +445,13 @@
     }, 9000);
   })();
 </script>
-<script type="module" async src="pause/bridge.js?v=mobile2"></script>
+<script type="module" async src="pause/bridge.js?v=mobile3"></script>
 
 <!-- Chart.js library -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.1/dist/chart.umd.min.js"></script>
 
 <!-- Existing website JavaScript -->
-<script type="module" src="script.js?v=mobile2"></script>
+<script type="module" src="script.js?v=mobile3"></script>
 
 
 </body>

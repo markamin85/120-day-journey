@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src blob:; media-src blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>Private tools</title>
+  <link rel="stylesheet" href="pause/panel.css?v=mobile3">
+  <script defer src="pause/model.js?v=mobile3"></script>
+  <script defer src="pause/vault.js?v=mobile3"></script>
+  <script defer src="pause/panel.js?v=mobile3"></script>
+  <script defer src="pause/calendar.js?v=mobile3"></script>
+  <script defer src="pause/library.js?v=mobile3"></script>
+  <script type="module" src="pause/direct.js?v=mobile3"></script>
+</head>
+<body class="direct">
+  <div id="opening" role="status">
+    <p>Opening your private tools…</p>
+    <a href="./?tools=full&amp;v=mobile3">Back to dashboard</a>
+  </div>
+  <div id="home" hidden></div>
+  <div id="directHome" hidden>
+    <button id="directBreath" class="wide" type="button">Take a breath</button>
+    <label id="plan" hidden><input id="planCheck" type="checkbox"> Screens away for the night</label>
+    <button id="returnDashboard" type="button" class="wide">Back to dashboard</button>
+  </div>
+  <div id="view" hidden>
+    <header></header>
+    <main tabindex="-1"></main>
+    <footer></footer>
+  </div>
+  <div role="alert" id="notice" hidden></div>
+</body>
+</html>
